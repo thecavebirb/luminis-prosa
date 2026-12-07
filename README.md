@@ -22,17 +22,17 @@ Luminis Prosa is a local-first desktop studio built with Tauri, React, ProseMirr
 
 ## Screenshots
 
-### Paginated Screenplay Studio
+### Paginated Screenplay Studio (Default Light)
 WGA-paginated screenplay editor with scene numbering, dual dialogue, inline notes, and live scene navigation.
 
 ![Luminis Prosa Screenplay Editor](docs/screenshots/screenplay-editor.png)
 
-### Long-Form Novel & Prose Editor
+### Long-Form Novel & Prose Editor (Default Dark)
 Distraction-free paginated prose editor with chapter/scene outline, drop caps, scene breaks, and session word-count tracking.
 
 ![Luminis Prosa Novel Editor](docs/screenshots/novel-editor.png)
 
-### Index Cards & Plot Grid
+### Index Cards & Plot Grid (Default Light)
 Reorder chapters and scenes, write synopses, and organize story beats across a corkboard or plot grid.
 
 ![Luminis Prosa Index Cards](docs/screenshots/index-cards.png)
