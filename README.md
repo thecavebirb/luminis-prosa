@@ -32,6 +32,11 @@ Distraction-free paginated prose editor with chapter/scene outline, drop caps, s
 
 ![Luminis Prosa Novel Editor](docs/screenshots/novel-editor.png)
 
+### Comic & Panel Script Editor (Default Dark)
+Structured page-and-panel editor for print comics and webtoons with shot sizes, balloon/panel word-count budgets, captions, dialogue, and SFX tracks.
+
+![Luminis Prosa Comic Editor](docs/screenshots/comic-editor.png)
+
 ### Index Cards & Plot Grid (Default Light)
 Reorder chapters and scenes, write synopses, and organize story beats across a corkboard or plot grid.
 
