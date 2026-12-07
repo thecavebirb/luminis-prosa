@@ -1,34 +1,88 @@
-# Luminis Prosa
+<p align="center">
+  <img src="assets/app-icon.png" alt="Luminis Prosa icon" width="96" />
+</p>
 
-Offline, plain-text writing studio for paginated screenplays (`.fountain`), long-form novels (`.md`), and comic/panel scripts.
+<h1 align="center">Luminis Prosa</h1>
 
-Built with [Tauri](https://tauri.app/), React, ProseMirror, and Rust (`luminis-core`).
+<p align="center">
+  Offline, plain-text writing studio for paginated screenplays, novels, and panel scripts.
+</p>
+
+<p align="center">
+  <a href="https://github.com/thecavebirb/luminis-prosa/releases">Download Releases</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#export-formats">Export Formats</a> ·
+  <a href="#development">Development</a> ·
+  <a href="LICENSE">GPL-3.0 License</a>
+</p>
+
+---
+
+Luminis Prosa is a local-first desktop studio built with Tauri, React, ProseMirror, and Rust (`luminis-core`). Your manuscripts stay in plain-text `.fountain` and `.md` files on disk, while optional project metadata (notes, Codex entries, cuts, and revision state) lives in a human-readable `.luminis.json` sidecar file beside your manuscript.
+
+## Screenshots
+
+### Paginated Screenplay Studio
+WGA-paginated screenplay editor with scene numbering, dual dialogue, inline notes, and live scene navigation.
+
+![Luminis Prosa Screenplay Editor](docs/screenshots/screenplay-editor.png)
+
+### Long-Form Novel & Prose Editor
+Distraction-free paginated prose editor with chapter/scene outline, drop caps, scene breaks, and session word-count tracking.
+
+![Luminis Prosa Novel Editor](docs/screenshots/novel-editor.png)
+
+### Index Cards & Plot Grid
+Reorder chapters and scenes, write synopses, and organize story beats across a corkboard or plot grid.
+
+![Luminis Prosa Index Cards](docs/screenshots/index-cards.png)
 
 ## Features
 
-- **Screenplay & Stage Formats:** WGA-paginated screenplays (`.fountain`), stageplays, multi-cam, and audio dramas, plus `.fdx` import/export.
-- **Long-Form Prose:** Trade book, Shunn manuscript, short story, and web novel layouts in plain-text Markdown.
-- **Comic & Webtoon Panel Editor:** Structured page/panel scripting.
-- **Project Tools:** Codex backlinks (`.luminis.json` sidecar), index cards, snapshots with redline diffs, cover editor, split reference pane, and PDF/EPUB/DOCX/FDX export.
+### Writing Modes & Templates
+- **Scripts (`.fountain`):** Screenplay (WGA Courier Prime 12pt), Stageplay, Multi-Cam Sitcom, and Audio Drama.
+- **Prose (`.md`):** Novel (Trade Book 6×9, Shunn Manuscript, or continuous Flow), Short Story, and Web Novel.
+- **Sequential Art (`.md`):** Comic Book and Webtoon panel scripts with structured page/episode and panel numbering.
+
+### Workspace & Revision Tools
+- **Three View Modes:** Switch between paginated **Page** view, **Index Cards** / **Plot Grid**, and **Title Page / Cover Editor**.
+- **Companion Inspector:** Keep **Notes** anchored to cursor positions, stash deleted passages in **Cuts**, track characters/locations/props with automatic scene backlinks in the **Codex**, and compare **Snapshots** with redline diffs.
+- **Navigator & Binder:** Open individual files or entire project folders, and drag to reorder chapters or scenes.
+- **Focus & Reference:** Open a **Split Reference Pane** side by side with your draft, filter lines for a single speaker with **Character Isolation**, and track **Session Word-Count** goals and manuscript insights.
+
+## Export Formats
+
+Luminis Prosa renders exports natively in Rust (`luminis-core`) with no external office suite required:
+
+| Manuscript Type | Available Exports |
+| :--- | :--- |
+| **Screenplay / Scripts** | Industry PDF (Courier Prime 12pt, WGA margins, optional watermark & scene numbers), Final Draft (`.fdx`), Word (`.docx`), Fountain (`.fountain`) |
+| **Novel / Prose** | Print / Manuscript PDF (Trade 6×9 Book or Shunn Manuscript), EPUB 3 (`.epub` with cover & chapter navigation), Word (`.docx`), Markdown (`.md`) |
+| **Comic / Webtoon** | Formatted Panel Script (`.txt`), Luminis Prosa Source (`.md` with YAML frontmatter) |
+
+## Download
+
+Prebuilt installers for **Windows** (`.exe` / `.msi`), **macOS** (universal `.dmg`), and **Linux** (`.AppImage` / `.deb`) are published on [GitHub Releases](https://github.com/thecavebirb/luminis-prosa/releases).
 
 ## Development
 
-Prerequisites: Node.js, Rust, and [Tauri system dependencies](https://tauri.app/start/prerequisites/).
+Prerequisites: Node.js, Rust, and [Tauri system prerequisites](https://tauri.app/start/prerequisites/).
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-To build a release bundle locally:
+Build release installers locally:
 
 ```bash
 npm run tauri build
 ```
 
-## Releases
-
-Tagged releases (`v*`) are built automatically for Windows, macOS, and Linux via GitHub Actions and published to **GitHub Releases**.
+### Repository Structure
+- `src/` — React + TypeScript UI and ProseMirror editors (screenplay, novel, and panel).
+- `src-tauri/` — Tauri v2 desktop shell, file I/O, sidecar persistence, and snapshot commands.
+- `crates/luminis-core/` — Pure-Rust document engine handling `.fountain`, `.md`, `.fdx`, pagination, diffs, reports, and PDF/EPUB/DOCX export.
 
 ## License
 
