@@ -5,20 +5,24 @@ use chrono::Utc;
 use luminis_core::diff::{diff_text_redline, RedlineDiff};
 use luminis_core::export::{
     export_novel_docx, export_novel_epub, export_novel_pdf_with_options,
-    export_screenplay_docx, export_screenplay_pdf_with_options, NovelPdfOptions,
-    ScreenplayPdfOptions,
+    export_panel_pdf_with_options, export_screenplay_docx, export_screenplay_pdf_with_options,
+    NovelPdfOptions, PanelPdfOptions, ScreenplayPdfOptions,
 };
 use luminis_core::fdx::{export_fdx, import_fdx};
 use luminis_core::fountain::{parse_fountain, serialize_fountain};
 use luminis_core::markdown::{parse_novel_markdown, serialize_novel_markdown};
 use luminis_core::pagination::paginate_screenplay;
+use luminis_core::panel::{
+    is_panel_script_markdown, parse_panel_markdown, serialize_panel_markdown,
+    serialize_panel_plain_script,
+};
 use luminis_core::reports::{
     build_novel_reports, build_screenplay_reports, NovelReports, ScreenplayReports,
 };
 use luminis_core::sidecar::LuminisSidecar;
 use luminis_core::{
-    DocumentKind, DocumentPayload, InlineRun, NovelBlock, NovelDoc, NovelLayout, PaperSize,
-    ScreenplayBlock, ScreenplayDoc,
+    DocumentKind, DocumentPayload, InlineRun, NovelBlock, NovelDoc, NovelLayout, PanelScriptDoc,
+    PaperSize, ScreenplayBlock, ScreenplayDoc,
 };
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -54,6 +58,8 @@ pub struct ExportRequest {
     pub show_more_contd: bool,
     #[serde(default = "default_true")]
     pub include_title_page: bool,
+    #[serde(default = "default_true")]
+    pub page_break_per_comic_page: bool,
     #[serde(default)]
     pub watermark: Option<String>,
     #[serde(default)]
@@ -98,6 +104,11 @@ fn infer_title(path: &str, payload: &DocumentPayload) -> String {
                 return doc.metadata.title.trim().to_string();
             }
         }
+        DocumentPayload::Panel(doc) => {
+            if !doc.title.trim().is_empty() {
+                return doc.title.trim().to_string();
+            }
+        }
     }
     Path::new(path)
         .file_stem()
@@ -110,6 +121,7 @@ fn serialize_payload(document: &DocumentPayload) -> String {
     match document {
         DocumentPayload::Screenplay(doc) => serialize_fountain(doc),
         DocumentPayload::Novel(doc) => serialize_novel_markdown(doc),
+        DocumentPayload::Panel(doc) => serialize_panel_markdown(doc),
     }
 }
 
@@ -153,7 +165,17 @@ pub fn open_file(app: AppHandle, path: String) -> Result<OpenFileResult, String>
     }
 
     let (kind, payload) = if ext == "md" || ext == "markdown" {
-        (DocumentKind::Novel, DocumentPayload::Novel(parse_novel_markdown(&raw)))
+        if is_panel_script_markdown(&raw) {
+            (
+                DocumentKind::Panel,
+                DocumentPayload::Panel(parse_panel_markdown(&raw)),
+            )
+        } else {
+            (
+                DocumentKind::Novel,
+                DocumentPayload::Novel(parse_novel_markdown(&raw)),
+            )
+        }
     } else {
         (
             DocumentKind::Screenplay,
@@ -272,6 +294,25 @@ fn filter_novel_for_compile(doc: &NovelDoc, excluded: &[String]) -> NovelDoc {
     }
 }
 
+fn filter_panel_for_compile(doc: &PanelScriptDoc, excluded: &[String]) -> PanelScriptDoc {
+    if excluded.is_empty() {
+        return doc.clone();
+    }
+    let containers = doc
+        .containers
+        .iter()
+        .filter(|c| !excluded.iter().any(|x| x == &c.id))
+        .cloned()
+        .collect();
+    PanelScriptDoc {
+        format: doc.format,
+        title: doc.title.clone(),
+        author: doc.author.clone(),
+        issue_or_episode: doc.issue_or_episode.clone(),
+        containers,
+    }
+}
+
 #[tauri::command]
 pub fn export_document(req: ExportRequest) -> Result<String, String> {
     let filtered_doc = match &req.document {
@@ -280,6 +321,9 @@ pub fn export_document(req: ExportRequest) -> Result<String, String> {
         ),
         DocumentPayload::Novel(doc) => {
             DocumentPayload::Novel(filter_novel_for_compile(doc, &req.excluded_scene_ids))
+        }
+        DocumentPayload::Panel(doc) => {
+            DocumentPayload::Panel(filter_panel_for_compile(doc, &req.excluded_scene_ids))
         }
     };
 
@@ -322,6 +366,23 @@ pub fn export_document(req: ExportRequest) -> Result<String, String> {
         }
         (DocumentKind::Novel, "markdown", DocumentPayload::Novel(doc)) => {
             serialize_novel_markdown(doc).into_bytes()
+        }
+        (DocumentKind::Panel, "pdf", DocumentPayload::Panel(doc)) => {
+            export_panel_pdf_with_options(
+                doc,
+                &PanelPdfOptions {
+                    paper: req.paper_size,
+                    include_title_page: req.include_title_page,
+                    page_break_per_comic_page: req.page_break_per_comic_page,
+                    watermark: req.watermark.clone(),
+                },
+            )?
+        }
+        (DocumentKind::Panel, "txt", DocumentPayload::Panel(doc)) => {
+            serialize_panel_plain_script(doc).into_bytes()
+        }
+        (DocumentKind::Panel, "markdown", DocumentPayload::Panel(doc)) => {
+            serialize_panel_markdown(doc).into_bytes()
         }
         _ => return Err("Unsupported document kind and export format combination".to_string()),
     };
@@ -388,6 +449,7 @@ pub fn restore_snapshot(
     Ok(match kind {
         DocumentKind::Screenplay => DocumentPayload::Screenplay(parse_fountain(&raw)),
         DocumentKind::Novel => DocumentPayload::Novel(parse_novel_markdown(&raw)),
+        DocumentKind::Panel => DocumentPayload::Panel(parse_panel_markdown(&raw)),
     })
 }
 

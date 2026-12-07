@@ -2,14 +2,19 @@ use std::io::{Cursor, Read};
 
 use luminis_core::export::{
     export_novel_docx, export_novel_epub, export_novel_pdf, export_novel_pdf_with_options,
-    export_screenplay_docx, export_screenplay_pdf, export_screenplay_pdf_with_options,
-    NovelPdfOptions, ScreenplayPdfOptions,
+    export_panel_pdf, export_panel_pdf_with_options, export_screenplay_docx,
+    export_screenplay_pdf, export_screenplay_pdf_with_options, NovelPdfOptions, PanelPdfOptions,
+    ScreenplayPdfOptions,
 };
 use luminis_core::fdx::{export_fdx, import_fdx};
 use luminis_core::fountain::{parse_fountain, serialize_fountain};
 use luminis_core::markdown::{parse_novel_markdown, serialize_novel_markdown};
-use luminis_core::model::{NovelLayout, PaperSize};
+use luminis_core::model::{NovelLayout, PanelFormat, PaperSize};
 use luminis_core::pagination::{paginate_novel, paginate_screenplay};
+use luminis_core::panel::{
+    is_panel_script_markdown, parse_panel_markdown, serialize_panel_markdown,
+    serialize_panel_plain_script,
+};
 use luminis_core::reports::{build_novel_reports, build_screenplay_reports};
 use zip::ZipArchive;
 
@@ -209,4 +214,118 @@ fn cover_image_watermark_and_export_options_work() {
     )
     .expect("screenplay PDF with watermark builds");
     assert!(sp_pdf.starts_with(b"%PDF-"));
+}
+
+const SAMPLE_COMIC: &str = r#"---
+title: Night Harbor
+author: Elena Vance
+format: comic
+issue: 1
+---
+
+# PAGE 1 (2 Panels)
+
+## PANEL 1 [Wide | standard]
+@visual: Rain-soaked dockyard at dusk. A lone trench-coated figure waits beside a rusted cargo crane.
+@caption: PORT HARBOR. 11:42 PM.
+
+## PANEL 2 [Close-Up | standard]
+@visual: The figure turns as twin headlights sweep across the wet concrete.
+@dialogue VANCE: You brought the ledger?
+@sfx: KRA-THOOM!
+
+# PAGE 2 (1 Panel)
+
+## PANEL 1 [Full Bleed | tall]
+@visual: Splash page reveal of the armored ferry pulling into the fog-shrouded slip.
+@dialogue CAPTAIN REED (OFF): Nobody leaves the Sound tonight!
+"#;
+
+const SAMPLE_WEBTOON: &str = r#"---
+title: Neon Seawall
+author: Clara Lin
+format: webtoon
+issue: 1
+---
+
+# EPISODE 1: THE SIGNAL
+<!-- hook: Mara spots an impossible crimson flare rising from the sunken district. -->
+
+## PANEL 01 [Establishing | tall]
+@visual: Vertical pan down a rain-slick neon tower overlooking a flooded street.
+@caption: Three nights since the seawall went dark.
+---scroll: SCROLL PAUSE---
+
+## PANEL 02 [Close-Up | standard]
+@visual: Mara's eyes widen as a crimson flare reflects off her visor.
+@dialogue MARA: No one's supposed to be out there.
+@sfx: FSHHHHH!
+"#;
+
+#[test]
+fn panel_script_comic_and_webtoon_pdf_export_work_end_to_end() {
+    assert!(is_panel_script_markdown(SAMPLE_COMIC));
+    assert!(is_panel_script_markdown(SAMPLE_WEBTOON));
+    assert!(!is_panel_script_markdown(SAMPLE_NOVEL));
+
+    // Print Comic round-trip & PDF (US Letter + page-break per comic page)
+    let comic = parse_panel_markdown(SAMPLE_COMIC);
+    assert_eq!(comic.format, PanelFormat::Comic);
+    assert_eq!(comic.containers.len(), 2);
+    let comic_md = serialize_panel_markdown(&comic);
+    let comic_rt = parse_panel_markdown(&comic_md);
+    assert_eq!(comic.containers.len(), comic_rt.containers.len());
+    assert_eq!(comic.containers[0].panels.len(), 2);
+
+    let plain = serialize_panel_plain_script(&comic);
+    assert!(plain.contains("NIGHT HARBOR #1"));
+    assert!(plain.contains("PANEL 1 [Wide]"));
+
+    let comic_pdf = export_panel_pdf(&comic, PaperSize::UsLetter)
+        .expect("comic panel script PDF should build");
+    assert!(comic_pdf.starts_with(b"%PDF-"));
+    assert!(comic_pdf.len() > 2000);
+
+    // Continuous comic PDF + A4 + watermark + no title page
+    let comic_cont_pdf = export_panel_pdf_with_options(
+        &comic,
+        &PanelPdfOptions {
+            paper: PaperSize::A4,
+            include_title_page: false,
+            page_break_per_comic_page: false,
+            watermark: Some("FIRST DRAFT".to_string()),
+        },
+    )
+    .expect("continuous A4 comic PDF with watermark should build");
+    assert!(comic_cont_pdf.starts_with(b"%PDF-"));
+    assert!(comic_cont_pdf.len() > 1500);
+
+    // Webtoon vertical scroll PDF + camelCase scrollGapAfter JSON compatibility
+    let webtoon = parse_panel_markdown(SAMPLE_WEBTOON);
+    assert_eq!(webtoon.format, PanelFormat::Webtoon);
+    assert_eq!(
+        webtoon.containers[0].panels[0].scroll_gap_after.as_deref(),
+        Some("SCROLL PAUSE")
+    );
+    let json = serde_json::to_string(&webtoon).expect("panel doc serializes to JSON");
+    assert!(json.contains("\"scrollGapAfter\":\"SCROLL PAUSE\""));
+    let from_json: luminis_core::PanelScriptDoc =
+        serde_json::from_str(&json).expect("panel doc deserializes from TS-shaped JSON");
+    assert_eq!(
+        from_json.containers[0].panels[0].scroll_gap_after.as_deref(),
+        Some("SCROLL PAUSE")
+    );
+
+    let webtoon_pdf = export_panel_pdf_with_options(
+        &from_json,
+        &PanelPdfOptions {
+            paper: PaperSize::UsLetter,
+            include_title_page: true,
+            page_break_per_comic_page: false,
+            watermark: Some("CONFIDENTIAL".to_string()),
+        },
+    )
+    .expect("webtoon panel script PDF should build");
+    assert!(webtoon_pdf.starts_with(b"%PDF-"));
+    assert!(webtoon_pdf.len() > 2000);
 }

@@ -5,6 +5,7 @@ import { baseKeymap } from "prosemirror-commands";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { PaperSize, RevisionState, ScreenplayDoc, ScriptFormat } from "../../types/luminis";
+import { createEnterGuardPlugin } from "../shared/enterGuardPlugin";
 import { createFocusPlugin } from "../shared/focusPlugin";
 import { createSmartTypographyPlugin } from "../shared/smartTypography";
 import {
@@ -147,6 +148,7 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
         doc: pmDoc,
         plugins: [
           history(),
+          createEnterGuardPlugin(),
           createScreenplayInputRules(),
           createSmartTypographyPlugin(false),
           createAutocompletePlugin((nextAc) => setAcState(nextAc)),

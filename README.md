@@ -33,7 +33,7 @@ Distraction-free paginated prose editor with chapter/scene outline, drop caps, s
 ![Luminis Prosa Novel Editor](docs/screenshots/novel-editor.png)
 
 ### Comic & Panel Script Editor (Default Dark)
-Structured page-and-panel editor for print comics and webtoons with shot sizes, balloon/panel word-count budgets, captions, dialogue, and SFX tracks.
+Paginated blank-page comic and webtoon editor in Courier Prime following the Kenny Porter / Dark Horse script layout, with auto-numbered `PAGE` / `EPISODE` and inline `Panel N.` blocks, `Tab` element cycling (`Panel`, `Character`, `Dialogue`, `Caption`, `SFX`), character autocomplete, and a Cards outliner.
 
 ![Luminis Prosa Comic Editor](docs/screenshots/comic-editor.png)
 
@@ -47,7 +47,7 @@ Reorder chapters and scenes, write synopses, and organize story beats across a c
 ### Writing Modes & Templates
 - **Scripts (`.fountain`):** Screenplay (WGA Courier Prime 12pt), Stageplay, Multi-Cam Sitcom, and Audio Drama.
 - **Prose (`.md`):** Novel (Trade Book 6×9, Shunn Manuscript, or continuous Flow), Short Story, and Web Novel.
-- **Sequential Art (`.md`):** Comic Book and Webtoon panel scripts with structured page/episode and panel numbering.
+- **Sequential Art (`.md`):** Print Comic and Webtoon panel scripts on paginated Courier pages (Porter / Dark Horse layout) with auto-numbered pages, episodes, and panels, `Tab` element switching, and a Cards outline view.
 
 ### Workspace & Revision Tools
 - **Three View Modes:** Switch between paginated **Page** view, **Index Cards** / **Plot Grid**, and **Title Page / Cover Editor**.
@@ -63,7 +63,7 @@ Luminis Prosa renders exports natively in Rust (`luminis-core`) with no external
 | :--- | :--- |
 | **Screenplay / Scripts** | Industry PDF (Courier Prime 12pt, WGA margins, optional watermark & scene numbers), Final Draft (`.fdx`), Word (`.docx`), Fountain (`.fountain`) |
 | **Novel / Prose** | Print / Manuscript PDF (Trade 6×9 Book or Shunn Manuscript), EPUB 3 (`.epub` with cover & chapter navigation), Word (`.docx`), Markdown (`.md`) |
-| **Comic / Webtoon** | Formatted Panel Script (`.txt`), Luminis Prosa Source (`.md` with YAML frontmatter) |
+| **Comic / Webtoon** | Panel Script PDF (Courier Prime 12pt, Porter / Dark Horse comic & webtoon layout with title page and running headers), Formatted Panel Script (`.txt`), Luminis Prosa Source (`.md` with YAML frontmatter) |
 
 ## Download
 

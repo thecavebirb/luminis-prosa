@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Download, X } from "lucide-react";
 import { exportDocument } from "../bridge/tauriBridge";
 import { serializeNovelToCleanHtml } from "../editor/panel/panelSerializer";
@@ -49,19 +49,31 @@ export function ExportModal({
   onClose,
   onNotify,
 }: ExportModalProps) {
+  const panelDoc = kind === "panel" ? (doc as PanelScriptDoc) : null;
+  const isWebtoonPanel = panelDoc?.format === "webtoon";
+
   const [format, setFormat] = useState<
     "pdf" | "fdx" | "epub" | "docx" | "fountain" | "markdown" | "txt"
-  >(kind === "panel" ? "txt" : "pdf");
+  >("pdf");
   const [exportPaper, setExportPaper] = useState<PaperSize>(paperSize);
   const [exportNovelLayout, setExportNovelLayout] = useState<NovelLayout>(
     novelLayout === "flow" ? "book" : novelLayout
   );
   const [includeTitlePage, setIncludeTitlePage] = useState(true);
+  const [pageBreakPerComicPage, setPageBreakPerComicPage] = useState(!isWebtoonPanel);
   const [expSceneNumbers, setExpSceneNumbers] = useState(showSceneNumbers);
   const [expAutoContd, setExpAutoContd] = useState(autoContd);
   const [expMoreContd, setExpMoreContd] = useState(true);
   const [watermark, setWatermark] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setFormat("pdf");
+    setExportPaper(paperSize);
+    setExportNovelLayout(novelLayout === "flow" ? "book" : novelLayout);
+    setPageBreakPerComicPage(!isWebtoonPanel);
+  }, [open, kind, isWebtoonPanel, paperSize, novelLayout]);
 
   if (!open) return null;
 
@@ -92,9 +104,18 @@ export function ExportModal({
       : kind === "panel"
       ? [
           {
+            id: "pdf",
+            label: isWebtoonPanel
+              ? "Webtoon Script PDF (.pdf)"
+              : "Comic Panel Script PDF (.pdf)",
+            desc: isWebtoonPanel
+              ? "Porter / Dark Horse Courier layout, auto-numbered panels & scroll cues"
+              : "Porter / Dark Horse Courier layout, PAGE headers, inline Panel N. & flush-left dialogue",
+          },
+          {
             id: "txt",
             label: "Formatted Panel Script (.txt)",
-            desc: "Artist-ready full script with page/episode & panel numbering",
+            desc: "Artist-ready plain-text script with page/episode & panel numbering",
           },
           {
             id: "markdown",
@@ -147,7 +168,8 @@ export function ExportModal({
         includeTitlePage,
         watermark,
         excludedSceneIds,
-        omittedSceneIds
+        omittedSceneIds,
+        pageBreakPerComicPage
       );
       if (out) {
         onNotify(`Exported: ${out}`);
@@ -217,6 +239,45 @@ export function ExportModal({
                   }}
                 >
                   Production Draft
+                </button>
+              </>
+            ) : kind === "panel" ? (
+              <>
+                <button
+                  type="button"
+                  className="element-pill"
+                  onClick={() => {
+                    setFormat("pdf");
+                    setIncludeTitlePage(true);
+                    setPageBreakPerComicPage(!isWebtoonPanel);
+                    setWatermark("");
+                  }}
+                >
+                  Artist &amp; Letterer PDF
+                </button>
+                <button
+                  type="button"
+                  className="element-pill"
+                  onClick={() => {
+                    setFormat("pdf");
+                    setIncludeTitlePage(true);
+                    setPageBreakPerComicPage(false);
+                    setWatermark("");
+                  }}
+                >
+                  Compact Continuous PDF
+                </button>
+                <button
+                  type="button"
+                  className="element-pill"
+                  onClick={() => {
+                    setFormat("pdf");
+                    setIncludeTitlePage(true);
+                    setPageBreakPerComicPage(!isWebtoonPanel);
+                    setWatermark("FIRST DRAFT");
+                  }}
+                >
+                  Editorial Review
                 </button>
               </>
             ) : (
@@ -290,19 +351,20 @@ export function ExportModal({
             </label>
           ))}
 
-          {kind === "screenplay" && (format === "pdf" || format === "docx") && (
-            <label className="field-label">
-              Paper Size
-              <select
-                className="field-input"
-                value={exportPaper}
-                onChange={(e) => setExportPaper(e.target.value as PaperSize)}
-              >
-                <option value="us_letter">US Letter (8.5 × 11 in)</option>
-                <option value="a4">A4 (210 × 297 mm)</option>
-              </select>
-            </label>
-          )}
+          {(kind === "screenplay" || kind === "panel") &&
+            (format === "pdf" || format === "docx") && (
+              <label className="field-label">
+                Paper Size
+                <select
+                  className="field-input"
+                  value={exportPaper}
+                  onChange={(e) => setExportPaper(e.target.value as PaperSize)}
+                >
+                  <option value="us_letter">US Letter (8.5 × 11 in)</option>
+                  <option value="a4">A4 (210 × 297 mm)</option>
+                </select>
+              </label>
+            )}
 
           {kind === "novel" && (format === "pdf" || format === "docx") && (
             <label className="field-label">
@@ -359,11 +421,22 @@ export function ExportModal({
                   onChange={(e) => setIncludeTitlePage(e.target.checked)}
                 />
                 <span>
-                  {kind === "screenplay"
-                    ? "Include Title Page"
-                    : "Include Cover / Title Page"}
+                  {kind === "novel"
+                    ? "Include Cover / Title Page"
+                    : "Include Title Page"}
                 </span>
               </label>
+
+              {kind === "panel" && !isWebtoonPanel && (
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={pageBreakPerComicPage}
+                    onChange={(e) => setPageBreakPerComicPage(e.target.checked)}
+                  />
+                  <span>Start each comic page on a new PDF page</span>
+                </label>
+              )}
 
               {kind === "screenplay" && (
                 <>
@@ -423,6 +496,15 @@ export function ExportModal({
                   ? (screenplayReports?.cards ?? []).map((c) => ({
                       id: c.block_id,
                       label: `${c.scene_number ? `#${c.scene_number} ` : ""}${c.heading}`,
+                    }))
+                  : kind === "panel"
+                  ? (panelDoc?.containers ?? []).map((c, idx) => ({
+                      id: c.id,
+                      label: isWebtoonPanel
+                        ? `${c.title || `EPISODE ${idx + 1}`} (${c.panels.length} panels)`
+                        : `PAGE ${idx + 1} (${c.panels.length} ${
+                            c.panels.length === 1 ? "panel" : "panels"
+                          })`,
                     }))
                   : (novelReports?.cards ?? []).map((c) => ({
                       id: c.block_id,

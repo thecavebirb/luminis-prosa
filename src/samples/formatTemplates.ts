@@ -302,20 +302,21 @@ export function makePanelTemplate(format: PanelFormat): PanelScriptDoc {
   if (format === "webtoon") {
     return {
       format: "webtoon",
-      title: "Untitled Webtoon",
+      title: "Untitled Webtoon Script",
       author: "",
       issue_or_episode: "1",
       containers: [
         {
           id: nextPanelId("ep"),
           title: "EPISODE 1: THE SIGNAL",
-          hook: "Mara spots an impossible flare rising from the sunken district.",
+          hook: "Mara spots an impossible crimson flare rising from the sunken district.",
           panels: [
             {
               id: nextPanelId("pn"),
               shot: "Establishing",
               height: "tall",
-              visual: "Vertical pan down a rain-slick neon tower overlooking a flooded street.",
+              visual:
+                "Establishing vertical pan down a rain-slick neon tower overlooking a flooded street. Below, MARA crouches on a rusted catwalk.",
               lines: [
                 {
                   id: nextPanelId("ln"),
@@ -329,20 +330,30 @@ export function makePanelTemplate(format: PanelFormat): PanelScriptDoc {
               id: nextPanelId("pn"),
               shot: "Close-Up",
               height: "standard",
-              visual: "Mara's eyes widen as a crimson flare reflects off her visor.",
+              visual:
+                "Close-up on Mara as a crimson flare reflects off her visor.",
               lines: [
                 {
                   id: nextPanelId("ln"),
                   kind: "dialogue",
-                  character: "MARA",
+                  character: "MARA (whisper)",
                   text: "No one's supposed to be out there.",
                 },
                 {
                   id: nextPanelId("ln"),
                   kind: "sfx",
-                  text: "FSHHHHH!",
+                  text: "FSHHHHH",
                 },
               ],
+              scrollGapAfter: null,
+            },
+            {
+              id: nextPanelId("pn"),
+              shot: "Wide",
+              height: "tall",
+              visual:
+                "Wide shot of the sunken harbor lighting up under the flare as a dark hull rises through the fog.",
+              lines: [],
               scrollGapAfter: null,
             },
           ],
@@ -353,7 +364,7 @@ export function makePanelTemplate(format: PanelFormat): PanelScriptDoc {
 
   return {
     format: "comic",
-    title: "Untitled Comic",
+    title: "Untitled Comic Book Script",
     author: "",
     issue_or_episode: "1",
     containers: [
@@ -364,14 +375,21 @@ export function makePanelTemplate(format: PanelFormat): PanelScriptDoc {
         panels: [
           {
             id: nextPanelId("pn"),
-            shot: "Wide",
+            shot: "Establishing",
             height: "standard",
-            visual: "Establishing shot of a rain-soaked dockyard at dusk. A lone figure waits by the crane.",
+            visual:
+              "Establishing shot of a rain-soaked dockyard at night. The cargo crane looms over the pier, and a lone figure, VANCE, waits beside a smashed wooden crate.",
             lines: [
               {
                 id: nextPanelId("ln"),
                 kind: "caption",
                 text: "PORT HARBOR. 11:42 PM.",
+              },
+              {
+                id: nextPanelId("ln"),
+                kind: "dialogue",
+                character: "VANCE (low)",
+                text: "You're late. Did you bring the ledger?",
               },
             ],
           },
@@ -379,18 +397,36 @@ export function makePanelTemplate(format: PanelFormat): PanelScriptDoc {
             id: nextPanelId("pn"),
             shot: "Medium",
             height: "standard",
-            visual: "The figure turns as headlights sweep across the wet concrete.",
+            visual:
+              "Vance shields his eyes as twin headlights sweep across the wet concrete and a heavy iron gate slams shut behind him.",
+            lines: [
+              {
+                id: nextPanelId("ln"),
+                kind: "sfx",
+                text: "KRASH",
+              },
+            ],
+          },
+          {
+            id: nextPanelId("pn"),
+            shot: "Close-Up",
+            height: "standard",
+            visual:
+              "Vance, tense, looks back over his shoulder. Pale yellow headlamp light cuts across his face.",
+            lines: [],
+          },
+          {
+            id: nextPanelId("pn"),
+            shot: "Wide",
+            height: "standard",
+            visual:
+              "A shadowy FIGURE steps out of the truck's glare, holding a leather-bound ledger in one hand.",
             lines: [
               {
                 id: nextPanelId("ln"),
                 kind: "dialogue",
-                character: "VANCE",
-                text: "You brought the ledger?",
-              },
-              {
-                id: nextPanelId("ln"),
-                kind: "sfx",
-                text: "KRA-THOOM!",
+                character: "FIGURE (off)",
+                text: "Nobody leaves the Sound tonight.",
               },
             ],
           },

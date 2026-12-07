@@ -14,6 +14,18 @@ export function nextPanelId(prefix = "pn"): string {
   return `${prefix}-${Date.now().toString(36)}-${panelSeq}`;
 }
 
+function formatSpeakerForMd(raw?: string): string {
+  const t = (raw || "CHARACTER").trim();
+  if (!t) return "CHARACTER";
+  const colon = t.indexOf(":");
+  const noColon = colon >= 0 ? `${t.slice(0, colon).trim()} ${t.slice(colon + 1).trim()}`.trim() : t;
+  const paren = noColon.indexOf("(");
+  if (paren > 0) {
+    return `${noColon.slice(0, paren).trim().toUpperCase()} ${noColon.slice(paren).trim()}`;
+  }
+  return noColon.toUpperCase();
+}
+
 export function serializePanelMarkdown(doc: PanelScriptDoc): string {
   const out: string[] = [
     "---",
@@ -47,7 +59,7 @@ export function serializePanelMarkdown(doc: PanelScriptDoc): string {
       }
       for (const l of p.lines) {
         if (l.kind === "dialogue") {
-          out.push(`@dialogue ${(l.character || "CHARACTER").toUpperCase()}: ${l.text}`);
+          out.push(`@dialogue ${formatSpeakerForMd(l.character)}: ${l.text}`);
         } else if (l.kind === "caption") {
           out.push(`@caption: ${l.text}`);
         } else {

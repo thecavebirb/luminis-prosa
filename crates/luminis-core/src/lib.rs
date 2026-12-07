@@ -5,6 +5,7 @@ pub mod fountain;
 pub mod markdown;
 pub mod model;
 pub mod pagination;
+pub mod panel;
 pub mod reports;
 pub mod sidecar;
 

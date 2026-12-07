@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum DocumentKind {
     Screenplay,
     Novel,
+    Panel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -290,9 +291,88 @@ pub struct NovelDoc {
     pub blocks: Vec<NovelBlock>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelFormat {
+    #[default]
+    Comic,
+    Webtoon,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelHeight {
+    Tight,
+    #[default]
+    Standard,
+    Tall,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelLineKind {
+    Dialogue,
+    Caption,
+    Sfx,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelLine {
+    #[serde(default)]
+    pub id: String,
+    pub kind: PanelLineKind,
+    #[serde(default)]
+    pub character: Option<String>,
+    #[serde(default)]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelItem {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub shot: String,
+    #[serde(default)]
+    pub height: PanelHeight,
+    #[serde(default)]
+    pub visual: String,
+    #[serde(default)]
+    pub lines: Vec<PanelLine>,
+    #[serde(rename = "scrollGapAfter", alias = "scroll_gap_after", default)]
+    pub scroll_gap_after: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PanelContainer {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub hook: Option<String>,
+    #[serde(default)]
+    pub panels: Vec<PanelItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PanelScriptDoc {
+    #[serde(default)]
+    pub format: PanelFormat,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub issue_or_episode: String,
+    #[serde(default)]
+    pub containers: Vec<PanelContainer>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "doc", rename_all = "snake_case")]
 pub enum DocumentPayload {
     Screenplay(ScreenplayDoc),
     Novel(NovelDoc),
+    Panel(PanelScriptDoc),
 }

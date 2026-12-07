@@ -646,6 +646,169 @@
 }
 
 
+/* ================= PANEL SCRIPT PAGE SHEET (PORTER COMICS / DARK HORSE COURIER) ================= */
+.panel-sheet {
+  padding: 52px 88px 88px 88px; /* balanced ~0.92in margins matching Porter template */
+  font-family: var(--font-script);
+  font-size: 15.5px;
+  line-height: 1.44;
+}
+
+.pn-running-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  margin-bottom: 34px;
+  user-select: none;
+  pointer-events: none;
+}
+
+.pn-page-break {
+  margin: 0 -88px; /* bleed across full panel-sheet width */
+}
+.pn-page-break-header {
+  height: 76px;
+  padding: 28px 88px 0 88px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  font-family: var(--font-script);
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.pn-node {
+  position: relative;
+}
+
+.pn-script-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 0;
+  margin-bottom: 24px;
+  min-height: 26px;
+}
+
+.pn-page-heading {
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  margin-top: 28px;
+  margin-bottom: 4px;
+  min-height: 24px;
+}
+.pn-page-heading:first-child {
+  margin-top: 0;
+}
+.pn-page-heading::before {
+  content: attr(data-page-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  user-select: none;
+}
+
+.pn-hook {
+  margin-top: 10px;
+  font-style: italic;
+  color: var(--text-secondary);
+  min-height: 20px;
+}
+.pn-hook::before {
+  content: "HOOK: ";
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.pn-panel {
+  margin-top: 18px;
+  min-height: 22px;
+}
+.pn-panel:first-child {
+  margin-top: 0;
+}
+.pn-panel::before {
+  content: attr(data-panel-label);
+  font-weight: 700;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.pn-visual {
+  margin-top: 12px;
+  min-height: 22px;
+}
+
+/* Flush-left Dark Horse / Porter dialogue, captions & SFX */
+.pn-character {
+  margin-top: 18px;
+  margin-bottom: 0;
+  font-weight: 400;
+  min-height: 22px;
+}
+
+.pn-dialogue {
+  margin-top: 0;
+  min-height: 22px;
+}
+
+.pn-caption {
+  margin-top: 18px;
+  min-height: 22px;
+}
+.pn-caption::before {
+  content: "CAPTION:";
+  display: block;
+  font-weight: 400;
+  font-style: normal;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.pn-sfx {
+  margin-top: 18px;
+  text-transform: uppercase;
+  min-height: 22px;
+}
+.pn-sfx::before {
+  content: "SFX:";
+  display: block;
+  font-weight: 400;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.pn-scroll-cue {
+  margin-top: 18px;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-secondary);
+  min-height: 20px;
+}
+.pn-scroll-cue::before {
+  content: "— [ ";
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.pn-scroll-cue::after {
+  content: " ] —";
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 /* ================= KEEP PAGES WHITE OVERRIDE ================= */
 html[data-white-pages="true"] .screenplay-sheet,
 html[data-white-pages="true"] .novel-sheet-book,

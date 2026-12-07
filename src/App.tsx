@@ -23,6 +23,11 @@ import { isTauriEnv } from "./bridge/tauriBridge";
 import { NovelEditor, NovelEditorHandle } from "./editor/novel/NovelEditor";
 import { NovelElementType } from "./editor/novel/schema";
 import {
+  PanelScriptEditor,
+  PanelScriptEditorHandle,
+} from "./editor/panel/PanelScriptEditor";
+import { PanelElementType } from "./editor/panel/schema";
+import {
   ScreenplayEditor,
   ScreenplayEditorHandle,
 } from "./editor/screenplay/ScreenplayEditor";
@@ -38,9 +43,11 @@ export function App() {
   const store = useWorkspaceStore();
   const screenplayRef = useRef<ScreenplayEditorHandle | null>(null);
   const novelRef = useRef<NovelEditorHandle | null>(null);
+  const panelRef = useRef<PanelScriptEditorHandle | null>(null);
 
   const [activeSpEl, setActiveSpEl] = useState<ScreenplayElementType>("action");
   const [activeNvEl, setActiveNvEl] = useState<NovelElementType>("paragraph");
+  const [activePnEl, setActivePnEl] = useState<PanelElementType>("panel");
   const [activePage, setActivePage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchCount, setSearchCount] = useState(0);
@@ -105,6 +112,8 @@ export function App() {
           const cut =
             activeTab.kind === "screenplay"
               ? screenplayRef.current?.cutSelectionToText()
+              : activeTab.kind === "panel"
+              ? panelRef.current?.cutSelectionToText()
               : novelRef.current?.cutSelectionToText();
           if (cut) {
             e.preventDefault();
@@ -129,6 +138,8 @@ export function App() {
     const runJump = () => {
       if (activeTab?.kind === "screenplay") {
         screenplayRef.current?.jumpToBlockId(blockId);
+      } else if (activeTab?.kind === "panel") {
+        panelRef.current?.jumpToBlockId(blockId);
       } else {
         novelRef.current?.jumpToBlockId(blockId);
       }
@@ -406,6 +417,8 @@ export function App() {
                 onSearch={(q, cs) => {
                   if (activeTab.kind === "screenplay") {
                     screenplayRef.current?.setSearch(q, cs);
+                  } else if (activeTab.kind === "panel") {
+                    panelRef.current?.setSearch(q, cs);
                   } else {
                     novelRef.current?.setSearch(q, cs);
                   }
@@ -413,6 +426,8 @@ export function App() {
                 onStep={(d) => {
                   if (activeTab.kind === "screenplay") {
                     screenplayRef.current?.stepSearch(d);
+                  } else if (activeTab.kind === "panel") {
+                    panelRef.current?.stepSearch(d);
                   } else {
                     novelRef.current?.stepSearch(d);
                   }
@@ -420,6 +435,8 @@ export function App() {
                 onReplaceOne={(rep) => {
                   if (activeTab.kind === "screenplay") {
                     screenplayRef.current?.replaceOne(rep);
+                  } else if (activeTab.kind === "panel") {
+                    panelRef.current?.replaceOne(rep);
                   } else {
                     novelRef.current?.replaceOne(rep);
                   }
@@ -427,6 +444,8 @@ export function App() {
                 onReplaceAll={(rep) => {
                   if (activeTab.kind === "screenplay") {
                     screenplayRef.current?.replaceAll(rep);
+                  } else if (activeTab.kind === "panel") {
+                    panelRef.current?.replaceAll(rep);
                   } else {
                     novelRef.current?.replaceAll(rep);
                   }
@@ -434,10 +453,10 @@ export function App() {
                 onClose={() => store.setFindOpen(false)}
               />
 
-              {store.viewMode === "cover" && activeTab.kind !== "panel" ? (
+              {store.viewMode === "cover" ? (
                 <CoverEditorView
                   kind={activeTab.kind}
-                  doc={activeTab.doc as ScreenplayDoc | NovelDoc}
+                  doc={activeTab.doc}
                   paperSize={store.paperSize}
                   onUpdateScreenplayTitlePage={(entries) => {
                     const sp = activeTab.doc as ScreenplayDoc;
@@ -453,9 +472,19 @@ export function App() {
                       metadata: meta,
                     });
                   }}
+                  onUpdatePanelDoc={(nextPanel) => {
+                    store.replaceActiveDocExternally(nextPanel);
+                  }}
                   onNotify={store.notify}
                 />
-              ) : store.viewMode === "cards" && activeTab.kind !== "panel" ? (
+              ) : store.viewMode === "cards" && activeTab.kind === "panel" ? (
+                <div className="editor-scroll">
+                  <PanelEditor
+                    doc={activeTab.doc as PanelScriptDoc}
+                    onDocChange={store.replaceActiveDocExternally}
+                  />
+                </div>
+              ) : store.viewMode === "cards" ? (
                 <IndexCardsView
                   kind={activeTab.kind}
                   screenplayReports={store.screenplayReports}
@@ -512,9 +541,24 @@ export function App() {
                       }}
                     />
                   ) : activeTab.kind === "panel" ? (
-                    <PanelEditor
+                    <PanelScriptEditor
+                      ref={panelRef}
+                      tabId={activeTab.tabId}
                       doc={activeTab.doc as PanelScriptDoc}
+                      version={activeTab.version}
+                      paperSize={store.paperSize}
+                      focusMode={store.focusMode}
+                      typewriterMode={store.typewriterMode}
                       onDocChange={store.updateActiveDocFromEditor}
+                      onActiveElementChange={setActivePnEl}
+                      onPaginationChange={(total, active) => {
+                        setTotalPages(total);
+                        setActivePage(active);
+                      }}
+                      onSearchCountsChange={(c, idx) => {
+                        setSearchCount(c);
+                        setSearchIdx(idx);
+                      }}
                     />
                   ) : (
                     <NovelEditor
@@ -603,6 +647,9 @@ export function App() {
                     metadata: meta,
                   });
                 }}
+                onUpdatePanelDoc={(nextPanel) => {
+                  store.replaceActiveDocExternally(nextPanel);
+                }}
                 onJumpToBlock={jumpToBlock}
                 onInsertNote={(text) => {
                   if (activeTab.kind === "screenplay") {
@@ -617,6 +664,8 @@ export function App() {
                   const cut =
                     activeTab.kind === "screenplay"
                       ? screenplayRef.current?.cutSelectionToText()
+                      : activeTab.kind === "panel"
+                      ? panelRef.current?.cutSelectionToText()
                       : novelRef.current?.cutSelectionToText();
                   if (cut) {
                     store.addBoneyardItem(cut);
@@ -632,6 +681,8 @@ export function App() {
                   setTimeout(() => {
                     if (activeTab.kind === "screenplay") {
                       screenplayRef.current?.insertPlainText(text);
+                    } else if (activeTab.kind === "panel") {
+                      panelRef.current?.insertPlainText(text);
                     } else {
                       novelRef.current?.insertPlainText(text);
                     }
@@ -657,6 +708,7 @@ export function App() {
             viewMode={store.viewMode}
             activeScreenplayElement={activeSpEl}
             activeNovelElement={activeNvEl}
+            activePanelElement={activePnEl}
             activePage={activePage}
             totalPages={totalPages}
             dirty={activeTab.dirty}
@@ -674,6 +726,7 @@ export function App() {
               screenplayRef.current?.setElementType(t)
             }
             onSelectNovelElement={(t) => novelRef.current?.setElementType(t)}
+            onSelectPanelElement={(t) => panelRef.current?.setElementType(t)}
             onToggleTypewriter={() => store.setTypewriterMode((v) => !v)}
             onToggleFocus={() => store.setFocusMode((v) => !v)}
             onOpenWritingSettings={() => openSettingsAt("writing")}

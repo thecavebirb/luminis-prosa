@@ -133,7 +133,9 @@ export function HeaderBar({
               className={viewMode === "cover" ? "active" : ""}
               onClick={() => onViewModeChange("cover")}
             >
-              {activeTab.kind === "screenplay" ? "Title" : "Cover"}
+              {activeTab.kind === "screenplay" || activeTab.kind === "panel"
+                ? "Title"
+                : "Cover"}
             </button>
           </div>
         </div>

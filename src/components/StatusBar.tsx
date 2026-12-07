@@ -4,6 +4,10 @@ import {
   NovelElementType,
 } from "../editor/novel/schema";
 import {
+  PANEL_ELEMENT_LABELS,
+  PanelElementType,
+} from "../editor/panel/schema";
+import {
   SCREENPLAY_ELEMENT_LABELS,
   ScreenplayElementType,
 } from "../editor/screenplay/schema";
@@ -23,6 +27,7 @@ interface StatusBarProps {
   viewMode: ViewMode;
   activeScreenplayElement: ScreenplayElementType;
   activeNovelElement: NovelElementType;
+  activePanelElement: PanelElementType;
   activePage: number;
   totalPages: number;
   dirty: boolean;
@@ -38,6 +43,7 @@ interface StatusBarProps {
   revisionState: RevisionState;
   onSelectScreenplayElement: (t: ScreenplayElementType) => void;
   onSelectNovelElement: (t: NovelElementType) => void;
+  onSelectPanelElement: (t: PanelElementType) => void;
   onToggleTypewriter: () => void;
   onToggleFocus: () => void;
   onOpenWritingSettings: () => void;
@@ -50,6 +56,7 @@ export function StatusBar({
   viewMode,
   activeScreenplayElement,
   activeNovelElement,
+  activePanelElement,
   activePage,
   totalPages,
   dirty,
@@ -65,6 +72,7 @@ export function StatusBar({
   revisionState,
   onSelectScreenplayElement,
   onSelectNovelElement,
+  onSelectPanelElement,
   onToggleTypewriter,
   onToggleFocus,
   onOpenWritingSettings,
@@ -101,11 +109,28 @@ export function StatusBar({
               )}
             </select>
           ) : kind === "panel" && panelDoc ? (
-            <span className="element-pill">
-              {panelDoc.format === "webtoon"
-                ? "Webtoon · Vertical Scroll"
-                : "Print Comic · Full Script"}
-            </span>
+            <select
+              className="element-pill"
+              value={activePanelElement}
+              onChange={(e) =>
+                onSelectPanelElement(e.target.value as PanelElementType)
+              }
+              title="Current Panel Script Element (Tab / Shift+Tab / Ctrl+1..8)"
+              aria-label="Current Panel Script Element"
+            >
+              {(Object.keys(PANEL_ELEMENT_LABELS) as PanelElementType[])
+                .filter(
+                  (key) =>
+                    panelDoc.format === "webtoon" ||
+                    (key !== "scroll_cue" && key !== "hook") ||
+                    key === activePanelElement
+                )
+                .map((key) => (
+                  <option key={key} value={key}>
+                    {PANEL_ELEMENT_LABELS[key]}
+                  </option>
+                ))}
+            </select>
           ) : (
             <select
               className="element-pill"
@@ -125,7 +150,7 @@ export function StatusBar({
           <span className="status-view-label">
             {viewMode === "cards"
               ? "Index Cards"
-              : kind === "screenplay"
+              : kind === "screenplay" || kind === "panel"
               ? "Title Page"
               : "Cover Designer"}
           </span>
@@ -199,7 +224,8 @@ export function StatusBar({
             const st = countPanelScriptStats(panelDoc);
             return (
               <span>
-                {st.containers} {panelDoc.format === "webtoon" ? "ep" : "pg"} · {st.panels} panels ·{" "}
+                p.{activePage}/{totalPages} · {st.containers}{" "}
+                {panelDoc.format === "webtoon" ? "ep" : "pg"} · {st.panels} panels ·{" "}
                 {st.words.toLocaleString()} words
               </span>
             );

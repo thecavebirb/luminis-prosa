@@ -5,6 +5,7 @@ import {
   generateFdxXml,
   generateNovelEpubBytes,
   generateNovelPdfBytes,
+  generatePanelPdfBytes,
   generateScreenplayPdfBytes,
 } from "./browserExporters";
 import {
@@ -128,7 +129,7 @@ export async function pickAndImportFdx(): Promise<OpenFileResult | null> {
 
 export interface ExportRequest {
   kind: DocumentKind;
-  format: "pdf" | "fdx" | "epub" | "docx" | "fountain" | "markdown";
+  format: "pdf" | "fdx" | "epub" | "docx" | "fountain" | "markdown" | "txt";
   outputPath: string;
   document: DocumentPayload;
   paperSize: PaperSize;
@@ -137,6 +138,7 @@ export interface ExportRequest {
   autoContd: boolean;
   showMoreContd: boolean;
   includeTitlePage: boolean;
+  pageBreakPerComicPage?: boolean;
   watermark?: string;
 }
 
@@ -257,7 +259,7 @@ export async function saveDocumentToPath(
 }
 
 export async function exportDocument(
-  format: ExportRequest["format"] | "txt",
+  format: ExportRequest["format"],
   kind: DocumentKind,
   document: DocumentPayload,
   suggestedTitle: string,
@@ -269,35 +271,46 @@ export async function exportDocument(
   includeTitlePage = true,
   watermark = "",
   excludedSceneIds: string[] = [],
-  omittedSceneIds: string[] = []
+  omittedSceneIds: string[] = [],
+  pageBreakPerComicPage = true
 ): Promise<string | null> {
-  if (document.kind === "panel") {
-    const base = slugify(suggestedTitle);
-    const isTxt = format === "txt";
-    const ext = isTxt ? "txt" : "md";
-    const text = isTxt
-      ? serializePanelPlainScript(document.doc)
-      : serializePanelMarkdown(document.doc);
-    if (!isTauriEnv()) {
-      downloadBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), `${base}.${ext}`);
-      return `${base}.${ext}`;
-    }
-    const outputPath = await dialogSave({
-      defaultPath: `${base}.${ext}`,
-      filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
-    });
-    if (!outputPath) return null;
-    await invoke<string>("save_binder_files", {
-      files: [{ path: outputPath, name: `${base}.${ext}`, kind: "novel", content: text }],
-    });
-    return outputPath;
-  }
-
   if (!isTauriEnv()) {
     const base = slugify(suggestedTitle);
     const ext = format === "markdown" ? "md" : format;
     const filename = `${base}.${ext}`;
     let blob: Blob;
+
+    if (document.kind === "panel") {
+      const filteredPanel =
+        excludedSceneIds.length > 0
+          ? {
+              ...document.doc,
+              containers: document.doc.containers.filter(
+                (c) => !excludedSceneIds.includes(c.id)
+              ),
+            }
+          : document.doc;
+      if (format === "pdf") {
+        const bytes = generatePanelPdfBytes(
+          filteredPanel,
+          paperSize,
+          includeTitlePage,
+          pageBreakPerComicPage,
+          watermark
+        );
+        const copy = new Uint8Array(bytes.byteLength);
+        copy.set(bytes);
+        blob = new Blob([copy], { type: "application/pdf" });
+      } else {
+        const text =
+          format === "txt"
+            ? serializePanelPlainScript(filteredPanel)
+            : serializePanelMarkdown(filteredPanel);
+        blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      }
+      downloadBlob(blob, filename);
+      return filename;
+    }
 
     if (format === "pdf") {
       const bytes =
@@ -371,6 +384,7 @@ export async function exportDocument(
       autoContd,
       showMoreContd,
       includeTitlePage,
+      pageBreakPerComicPage,
       watermark: watermark.trim() || null,
       excludedSceneIds,
       omittedSceneIds,
@@ -534,6 +548,8 @@ export async function restoreSnapshot(
     if (!rec) throw new Error("Snapshot not found");
     return kind === "screenplay"
       ? { kind: "screenplay", doc: parseFountainBrowser(rec.text) }
+      : kind === "panel"
+      ? { kind: "panel", doc: parsePanelMarkdown(rec.text) }
       : { kind: "novel", doc: parseNovelMarkdownBrowser(rec.text) };
   }
   return invoke<DocumentPayload>("restore_snapshot", {

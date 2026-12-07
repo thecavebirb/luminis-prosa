@@ -40,6 +40,7 @@ interface InspectorSidebarProps {
   onTabChange: (t: InspectorTab) => void;
   onUpdateScreenplayTitlePage: (entries: TitlePageEntry[]) => void;
   onUpdateNovelMetadata: (meta: NovelMetadata) => void;
+  onUpdatePanelDoc?: (next: PanelScriptDoc) => void;
   onJumpToBlock: (blockId: string) => void;
   onInsertNote: (text: string) => void;
   onUpdateNote: (blockId: string, oldText: string, newText: string) => void;
@@ -71,6 +72,7 @@ export function InspectorSidebar({
   onTabChange,
   onUpdateScreenplayTitlePage,
   onUpdateNovelMetadata,
+  onUpdatePanelDoc,
   onJumpToBlock,
   onInsertNote,
   onUpdateNote,
@@ -98,6 +100,7 @@ export function InspectorSidebar({
 
   const spDoc = kind === "screenplay" ? (doc as ScreenplayDoc) : null;
   const nvDoc = kind === "novel" ? (doc as NovelDoc) : null;
+  const pnDoc = kind === "panel" ? (doc as PanelScriptDoc) : null;
 
   const getTitleField = (keyName: string): string => {
     if (!spDoc) return "";
@@ -299,6 +302,57 @@ export function InspectorSidebar({
                   })
                 }
               />
+            </label>
+          </div>
+        )}
+
+        {tab === "meta" && kind === "panel" && pnDoc && (
+          <div className="form-stack">
+            <label className="field-label">
+              {pnDoc.format === "webtoon" ? "Series Title" : "Comic Title"}
+              <input
+                className="field-input"
+                value={pnDoc.title}
+                onChange={(e) =>
+                  onUpdatePanelDoc?.({ ...pnDoc, title: e.target.value })
+                }
+              />
+            </label>
+            <label className="field-label">
+              {pnDoc.format === "webtoon" ? "Episode #" : "Issue #"}
+              <input
+                className="field-input"
+                value={pnDoc.issue_or_episode}
+                onChange={(e) =>
+                  onUpdatePanelDoc?.({ ...pnDoc, issue_or_episode: e.target.value })
+                }
+              />
+            </label>
+            <label className="field-label">
+              Writer
+              <input
+                className="field-input"
+                value={pnDoc.author}
+                onChange={(e) =>
+                  onUpdatePanelDoc?.({ ...pnDoc, author: e.target.value })
+                }
+              />
+            </label>
+            <label className="field-label">
+              Format
+              <select
+                className="field-input"
+                value={pnDoc.format}
+                onChange={(e) =>
+                  onUpdatePanelDoc?.({
+                    ...pnDoc,
+                    format: e.target.value as PanelScriptDoc["format"],
+                  })
+                }
+              >
+                <option value="comic">Print Comic · Full Script</option>
+                <option value="webtoon">Webtoon · Vertical Scroll</option>
+              </select>
             </label>
           </div>
         )}
