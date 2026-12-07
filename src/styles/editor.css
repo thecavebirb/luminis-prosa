@@ -1,0 +1,669 @@
+/* ProseMirror base + Editorial Page Sheets */
+.ProseMirror {
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  position: relative;
+}
+
+.ProseMirror p {
+  margin: 0;
+}
+
+/* Inline Note Icon Button */
+.luminis-note-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  margin: 0 3px;
+  border-radius: 4px;
+  border: 1px solid var(--note-border);
+  background: var(--note-bg);
+  color: var(--accent);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.luminis-note-btn::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background-color: currentColor;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M15 3v4a2 2 0 0 0 2 2h4'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M15 3v4a2 2 0 0 0 2 2h4'/%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.luminis-note-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.luminis-search-hit {
+  background: var(--search-bg);
+  border-radius: 2px;
+}
+.luminis-search-hit-active {
+  background: var(--search-active);
+  border-radius: 2px;
+}
+
+/* Focus Mode dimming */
+.focus-mode-active .ProseMirror > * {
+  opacity: 0.28;
+  transition: opacity 180ms ease;
+}
+.focus-mode-active .ProseMirror > .luminis-active-block,
+.focus-mode-active .ProseMirror > .luminis-page-break {
+  opacity: 1;
+}
+
+/* ================= SCREENPLAY PAGE SHEET ================= */
+.screenplay-sheet {
+  width: 816px; /* 8.5in at 96dpi */
+  min-height: 1056px; /* 11in at 96dpi */
+  margin: 0 auto;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--page-shadow);
+  border: 1px solid var(--border-subtle);
+  padding: 96px 96px 96px 144px; /* 1in top/right/bottom, 1.5in left */
+  font-family: var(--font-script);
+  font-size: 16px; /* 12pt at 96dpi */
+  line-height: 16px;
+  position: relative;
+}
+
+.screenplay-sheet.paper-a4 {
+  width: 794px;
+  min-height: 1123px;
+}
+
+.screenplay-sheet .ProseMirror {
+  min-height: 864px;
+}
+
+/* First-page header gap marker */
+.sp-node {
+  position: relative;
+}
+
+.sp-scene-heading {
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-top: 32px; /* 2 blank lines */
+  margin-bottom: 0;
+  min-height: 16px;
+}
+.sp-scene-heading:first-child {
+  margin-top: 0;
+}
+.show-scene-numbers .sp-scene-heading[data-scene-number]::before {
+  content: attr(data-scene-number);
+  position: absolute;
+  left: -62px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.show-scene-numbers .sp-scene-heading[data-scene-number]::after {
+  content: attr(data-scene-number);
+  position: absolute;
+  right: -52px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.sp-action {
+  margin-top: 16px;
+  min-height: 16px;
+}
+.sp-action:first-child {
+  margin-top: 0;
+}
+
+.sp-character {
+  margin-top: 16px;
+  margin-left: 211px; /* 3.7in - 1.5in = 2.2in */
+  text-transform: uppercase;
+  min-height: 16px;
+}
+.sp-character:first-child {
+  margin-top: 0;
+}
+
+.sp-parenthetical {
+  margin-top: 0;
+  margin-left: 154px; /* 3.1in - 1.5in = 1.6in */
+  width: 240px;
+  min-height: 16px;
+}
+
+.sp-dialogue {
+  margin-top: 0;
+  margin-left: 96px; /* 2.5in - 1.5in = 1.0in */
+  width: 336px; /* 3.5in = 35 chars */
+  min-height: 16px;
+}
+
+.sp-transition {
+  margin-top: 16px;
+  text-align: right;
+  text-transform: uppercase;
+  min-height: 16px;
+}
+
+.sp-centered {
+  margin-top: 16px;
+  text-align: center;
+  min-height: 16px;
+}
+
+.sp-lyric {
+  margin-top: 16px;
+  margin-left: 96px;
+  width: 336px;
+  font-style: italic;
+  min-height: 16px;
+}
+
+.sp-dual-dialogue {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 16px;
+  padding: 6px 0;
+}
+.sp-dual-column {
+  min-width: 0;
+}
+.sp-dual-column .sp-character {
+  margin-left: 56px;
+  margin-top: 0;
+}
+.sp-dual-column .sp-parenthetical {
+  margin-left: 34px;
+  width: auto;
+}
+.sp-dual-column .sp-dialogue {
+  margin-left: 0;
+  width: auto;
+}
+
+/* Non-printing structural blocks */
+.sp-boneyard {
+  margin-top: 12px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  opacity: 0.72;
+  font-size: 13px;
+}
+.sp-explicit-page-break {
+  margin: 18px 0;
+  border-top: 1px dashed var(--border-strong);
+  height: 1px;
+  user-select: none;
+}
+
+/* Visual Page Break Widget inside ProseMirror */
+.luminis-page-break {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  margin: 0 -96px 0 -144px; /* bleed across full sheet width */
+}
+.luminis-page-break-more {
+  text-align: center;
+  font-family: var(--font-script);
+  font-size: 16px;
+  line-height: 16px;
+  color: var(--text-primary);
+  padding: 6px 0 0;
+}
+.luminis-page-break-footer {
+  height: 54px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.luminis-page-break-gap {
+  height: 26px;
+  background: var(--bg-desk);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.luminis-page-break-header {
+  height: 62px;
+  padding: 26px 96px 0 144px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  font-family: var(--font-script);
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+.luminis-page-break-contd {
+  padding: 0 96px 0 355px; /* 144 + 211 */
+  font-family: var(--font-script);
+  font-size: 16px;
+  line-height: 16px;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+/* ================= NOVEL PAGE SHEETS ================= */
+.novel-sheet-book {
+  width: 624px; /* clean 6x9 scaled surface */
+  min-height: 936px;
+  margin: 0 auto;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--page-shadow);
+  border: 1px solid var(--border-subtle);
+  padding: 72px 72px 76px;
+  font-family: var(--font-book);
+  font-size: 17px;
+  line-height: 1.58;
+}
+
+.novel-sheet-shunn {
+  width: 816px;
+  min-height: 1056px;
+  margin: 0 auto;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--page-shadow);
+  border: 1px solid var(--border-subtle);
+  padding: 96px;
+  font-family: var(--font-script);
+  font-size: 16px;
+  line-height: 32px; /* double spaced */
+}
+
+.novel-sheet-flow {
+  width: 100%;
+  max-width: 700px;
+  min-height: 760px;
+  margin: 0 auto;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 24px 12px 96px;
+  font-family: var(--font-book);
+  font-size: 18.5px;
+  line-height: 1.66;
+}
+
+.nv-chapter-heading {
+  font-size: 1.55em;
+  font-weight: 700;
+  text-align: center;
+  margin: 1.6em 0 1em;
+}
+.novel-sheet-shunn .nv-chapter-heading {
+  font-size: 16px;
+  font-weight: 400;
+  text-transform: uppercase;
+  margin: 64px 0 32px;
+}
+
+.nv-scene-heading {
+  font-size: 1.1em;
+  font-style: italic;
+  font-weight: 600;
+  margin: 1.3em 0 0.55em;
+  color: var(--text-secondary);
+}
+
+.nv-scene-break {
+  text-align: center;
+  margin: 1.5em 0;
+  letter-spacing: 0.35em;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.nv-paragraph {
+  text-indent: 1.5em;
+}
+.nv-chapter-heading + .nv-paragraph,
+.nv-scene-heading + .nv-paragraph,
+.nv-scene-break + .nv-paragraph,
+.nv-blockquote + .nv-paragraph,
+.nv-paragraph:first-child {
+  text-indent: 0;
+}
+.novel-sheet-book.drop-caps-on .nv-chapter-heading + .nv-paragraph::first-letter {
+  float: left;
+  font-family: var(--font-book);
+  font-size: 3.5em;
+  line-height: 0.76;
+  font-weight: 400;
+  margin: -0.06em 0.085em 0 0;
+  padding: 0;
+  color: var(--text-primary);
+}
+.novel-sheet-book.drop-caps-on .nv-chapter-heading + .nv-paragraph::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+.novel-sheet-shunn .nv-paragraph {
+  text-indent: 48px;
+}
+.novel-sheet-shunn .nv-chapter-heading + .nv-paragraph,
+.novel-sheet-shunn .nv-scene-break + .nv-paragraph {
+  text-indent: 48px;
+}
+
+.nv-blockquote {
+  margin: 1em 2em;
+  padding-left: 14px;
+  border-left: 2px solid var(--border-strong);
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.nv-synopsis-badge {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.novel-page-break {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  margin: 0 -72px;
+}
+.novel-sheet-shunn .novel-page-break {
+  margin: 0 -96px;
+}
+.novel-page-break-footer {
+  height: 44px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.novel-page-break-gap {
+  height: 24px;
+  background: var(--bg-desk);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.novel-page-break-header {
+  height: 52px;
+  padding: 20px 72px 0;
+  display: flex;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.novel-sheet-shunn .novel-page-break-header {
+  padding: 24px 96px 0;
+  font-family: var(--font-script);
+  font-size: 15px;
+}
+
+/* Responsive fluid fitting when Split Editor narrows the primary pane */
+.editor-stage.split-vertical .screenplay-sheet,
+.editor-stage.split-vertical .screenplay-sheet.paper-a4 {
+  width: min(816px, calc(100% - 24px));
+  min-width: 0;
+  padding: 48px clamp(20px, 4vw, 64px) 64px clamp(28px, 5vw, 88px);
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-character {
+  margin-left: clamp(32px, 22%, 211px);
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-parenthetical {
+  margin-left: clamp(24px, 16%, 154px);
+  width: auto;
+  max-width: 240px;
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-dialogue,
+.editor-stage.split-vertical .screenplay-sheet .sp-lyric {
+  margin-left: clamp(16px, 10%, 96px);
+  width: auto;
+  max-width: 336px;
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-dual-dialogue {
+  gap: 16px;
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-dual-column .sp-character {
+  margin-left: 16px;
+}
+.editor-stage.split-vertical .screenplay-sheet .sp-dual-column .sp-parenthetical {
+  margin-left: 8px;
+}
+.editor-stage.split-vertical .screenplay-sheet .luminis-page-break {
+  margin: 0 calc(-1 * clamp(20px, 4vw, 64px)) 0 calc(-1 * clamp(28px, 5vw, 88px));
+}
+.editor-stage.split-vertical .show-scene-numbers .sp-scene-heading[data-scene-number]::before {
+  left: -24px;
+}
+.editor-stage.split-vertical .show-scene-numbers .sp-scene-heading[data-scene-number]::after {
+  right: -18px;
+}
+.editor-stage.split-vertical .novel-sheet {
+  width: min(680px, calc(100% - 24px));
+  min-width: 0;
+  padding: 48px clamp(24px, 5vw, 64px);
+}
+
+
+/* ================= SCRIPT FORMAT PROFILES ================= */
+
+/* Stageplay (Dramatists Guild) */
+.screenplay-sheet.format-stageplay {
+  font-family: var(--font-book);
+  font-size: 16px;
+  line-height: 22px;
+  padding: 96px 96px 96px 144px;
+}
+.screenplay-sheet.format-stageplay .sp-scene-heading {
+  text-align: center;
+  letter-spacing: 0.04em;
+  margin-top: 28px;
+}
+.screenplay-sheet.format-stageplay .sp-character {
+  margin-left: 0;
+  text-align: center;
+  font-weight: 700;
+  margin-top: 20px;
+}
+.screenplay-sheet.format-stageplay .sp-dialogue {
+  margin-left: 0;
+  width: 100%;
+}
+.screenplay-sheet.format-stageplay .sp-action {
+  margin-left: 160px;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+.screenplay-sheet.format-stageplay .sp-parenthetical {
+  margin-left: 140px;
+  width: auto;
+  font-style: italic;
+}
+
+/* Multi-Cam TV Sitcom */
+.screenplay-sheet.format-multicam .sp-scene-heading {
+  text-decoration: underline;
+  margin-top: 36px;
+}
+.screenplay-sheet.format-multicam .sp-action {
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.screenplay-sheet.format-multicam .sp-dialogue {
+  line-height: 32px; /* double-spaced dialogue for writers' room rewrites */
+}
+.screenplay-sheet.format-multicam .sp-parenthetical {
+  text-transform: uppercase;
+}
+
+/* Audio Drama / Podcast Script (BBC / US Radio) */
+.screenplay-sheet.format-audio_drama .ProseMirror {
+  counter-reset: audio-cue;
+}
+.screenplay-sheet.format-audio_drama .sp-scene-heading {
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 4px;
+}
+.screenplay-sheet.format-audio_drama .sp-character {
+  margin-left: 0;
+  font-weight: 700;
+  counter-increment: audio-cue;
+}
+.screenplay-sheet.format-audio_drama .sp-character::before {
+  content: counter(audio-cue) ". ";
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.screenplay-sheet.format-audio_drama .sp-character::after {
+  content: ":";
+}
+.screenplay-sheet.format-audio_drama .sp-dialogue {
+  margin-left: 32px;
+  width: calc(100% - 32px);
+}
+.screenplay-sheet.format-audio_drama .sp-parenthetical {
+  margin-left: 32px;
+  width: auto;
+  color: var(--text-secondary);
+}
+.screenplay-sheet.format-audio_drama .sp-action {
+  counter-increment: audio-cue;
+  padding: 4px 10px;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 4px 4px 0;
+  font-weight: 600;
+}
+.screenplay-sheet.format-audio_drama .sp-action::before {
+  content: counter(audio-cue) ". ";
+  color: var(--accent);
+}
+
+/* ================= PROSE FORMAT PROFILES ================= */
+
+/* Shunn Short Story Format */
+.novel-sheet-short-story {
+  width: 816px;
+  min-height: 1056px;
+  margin: 0 auto;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--page-shadow);
+  border: 1px solid var(--border-subtle);
+  padding: 96px;
+  font-family: var(--font-script);
+  font-size: 16px;
+  line-height: 32px;
+}
+.shunn-short-header {
+  font-family: var(--font-script);
+  font-size: 15px;
+  line-height: 24px;
+  margin-bottom: 36px;
+  user-select: none;
+}
+.shunn-short-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 72px;
+}
+.shunn-short-titleblock {
+  text-align: center;
+}
+.shunn-short-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.novel-sheet-short-story .nv-paragraph {
+  text-indent: 48px;
+}
+.novel-sheet-short-story .nv-chapter-heading {
+  font-size: 16px;
+  text-align: center;
+  margin: 24px 0 12px;
+}
+
+/* Web Novel (Royal Road / Wattpad / Substack Serial) */
+.novel-sheet-web-novel {
+  width: min(640px, 94%);
+  min-height: 820px;
+  margin: 0 auto;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--page-shadow);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 44px 48px 64px;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.75;
+}
+.novel-sheet-web-novel .nv-chapter-heading {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 28px 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.novel-sheet-web-novel .nv-chapter-heading:first-child {
+  margin-top: 0;
+}
+.novel-sheet-web-novel .nv-scene-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 22px 0 10px;
+}
+.novel-sheet-web-novel .nv-paragraph {
+  text-indent: 0;
+  margin-bottom: 14px;
+}
+.novel-sheet-web-novel .nv-block-quote {
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  font-family: var(--font-script);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+
+/* ================= KEEP PAGES WHITE OVERRIDE ================= */
+html[data-white-pages="true"] .screenplay-sheet,
+html[data-white-pages="true"] .novel-sheet-book,
+html[data-white-pages="true"] .novel-sheet-shunn,
+html[data-white-pages="true"] .novel-sheet-short-story,
+html[data-white-pages="true"] .novel-sheet-web-novel,
+html[data-white-pages="true"] .novel-sheet-flow,
+html[data-white-pages="true"] .split-reader-page,
+html[data-white-pages="true"] .panel-doc-banner,
+html[data-white-pages="true"] .panel-item-card {
+  --bg-page: #fdfcfa;
+  --bg-elevated: #f8f7f4;
+  --bg-panel: #f2f0eb;
+  --text-primary: #1c1a17;
+  --text-secondary: #524d45;
+  --text-muted: #767067;
+  --border-subtle: rgba(30, 28, 26, 0.11);
+  --border-strong: rgba(30, 28, 26, 0.22);
+  background: #fdfcfa;
+  color: #1c1a17;
+}

@@ -1,0 +1,15 @@
+[package]
+name = "luminis-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+krilla = { version = "0.8", default-features = false, features = ["simple-text", "raster-images"] }
+ttf-parser = "0.25"
+quick-xml = "0.42"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+chrono = { version = "0.4", features = ["clock"] }
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
