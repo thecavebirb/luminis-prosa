@@ -2,9 +2,11 @@ import { useSyncExternalStore } from "react";
 import type { ThemeMode } from "@luminis/ui-tokens/themes";
 import { BRUSH_PRESETS, getBrushPreset } from "../canvas/brushPresets";
 import { evaluatePanelCamera } from "../canvas/cameraEngine";
+import { deleteRecentHandle } from "../project/recentHandlesDb";
 import type {
   AudioClip,
   BoardProject,
+  BoardProjectSourceKind,
   BoardWorkspaceView,
   BrushPreset,
   BrushSettings,
@@ -457,6 +459,9 @@ export interface BoardState {
   workspaceView: BoardWorkspaceView;
   showWelcome: boolean;
   projectFolderName: string | null;
+  projectFilePath: string | null;
+  projectSourceKind: BoardProjectSourceKind | null;
+  projectHandleKey: string | null;
   recentProjects: RecentBoardProject[];
   toast: string | null;
   spacePanActive: boolean;
@@ -537,6 +542,9 @@ let state: BoardState = {
   workspaceView: "timeline",
   showWelcome: true,
   projectFolderName: null,
+  projectFilePath: null,
+  projectSourceKind: null,
+  projectHandleKey: null,
   recentProjects: loadRecentProjects(),
   toast: null,
   spacePanActive: false,
@@ -641,9 +649,30 @@ export const boardActions = {
     setState((prev) => ({ ...prev, toast: message }));
   },
 
-  recordSavedProject(folderName?: string | null) {
+  recordSavedProject(
+    folderName?: string | null,
+    meta?: {
+      filePath?: string | null;
+      sourceKind?: BoardProjectSourceKind | null;
+      handleKey?: string | null;
+    }
+  ) {
     const proj = state.project;
     const panelCount = flattenPanels(proj).length;
+    const resolvedFolderName = folderName ?? state.projectFolderName ?? undefined;
+    const resolvedFilePath =
+      meta?.filePath !== undefined
+        ? meta.filePath ?? undefined
+        : state.projectFilePath ?? undefined;
+    const resolvedSourceKind =
+      meta?.sourceKind !== undefined
+        ? meta.sourceKind ?? undefined
+        : state.projectSourceKind ?? undefined;
+    const resolvedHandleKey =
+      meta?.handleKey !== undefined
+        ? meta.handleKey ?? undefined
+        : state.projectHandleKey ?? undefined;
+
     const entry: RecentBoardProject = {
       id: proj.id,
       title: proj.title.trim() || "Untitled Storyboard",
@@ -651,20 +680,68 @@ export const boardActions = {
       fps: proj.fps,
       panelCount,
       savedAt: new Date().toISOString(),
-      folderName: folderName ?? state.projectFolderName ?? undefined,
+      folderName: resolvedFolderName,
+      filePath: resolvedFilePath,
+      sourceKind: resolvedSourceKind,
+      handleKey: resolvedHandleKey,
     };
+
+    const isSameRecent = (r: RecentBoardProject): boolean => {
+      if (
+        entry.filePath &&
+        r.filePath &&
+        r.filePath.toLowerCase() === entry.filePath.toLowerCase()
+      ) {
+        return true;
+      }
+      if (entry.handleKey && r.handleKey && r.handleKey === entry.handleKey) {
+        return true;
+      }
+      // Replace legacy entries (no saved path/handle) or entries without distinct locations
+      const rIsLegacy = !r.filePath && !r.handleKey;
+      const entryIsLegacy = !entry.filePath && !entry.handleKey;
+      if (rIsLegacy || entryIsLegacy) {
+        if (r.id === entry.id) return true;
+        if (entry.folderName && r.folderName === entry.folderName) return true;
+      }
+      return false;
+    };
+
     const nextRecent = [
       entry,
-      ...state.recentProjects.filter(
-        (r) =>
-          r.id !== entry.id &&
-          (!entry.folderName || r.folderName !== entry.folderName)
-      ),
+      ...state.recentProjects.filter((r) => !isSameRecent(r)),
     ].slice(0, 8);
     persistRecentProjects(nextRecent);
     setState((prev) => ({
       ...prev,
-      projectFolderName: folderName ?? prev.projectFolderName,
+      projectFolderName: resolvedFolderName ?? null,
+      projectFilePath: resolvedFilePath ?? null,
+      projectSourceKind: resolvedSourceKind ?? null,
+      projectHandleKey: resolvedHandleKey ?? null,
+      recentProjects: nextRecent,
+    }));
+  },
+
+  removeRecentProject(target: RecentBoardProject) {
+    const nextRecent = state.recentProjects.filter((r) => {
+      if (target.filePath && r.filePath) {
+        return r.filePath.toLowerCase() !== target.filePath.toLowerCase();
+      }
+      if (target.handleKey && r.handleKey) {
+        return r.handleKey !== target.handleKey;
+      }
+      return !(
+        r.id === target.id &&
+        r.savedAt === target.savedAt &&
+        (r.folderName ?? "") === (target.folderName ?? "")
+      );
+    });
+    if (target.handleKey) {
+      void deleteRecentHandle(target.handleKey);
+    }
+    persistRecentProjects(nextRecent);
+    setState((prev) => ({
+      ...prev,
       recentProjects: nextRecent,
     }));
   },
@@ -737,6 +814,9 @@ export const boardActions = {
       playbackRate: 1,
       showWelcome: false,
       projectFolderName: null,
+      projectFilePath: null,
+      projectSourceKind: null,
+      projectHandleKey: null,
       past: [],
       future: [],
     }));
@@ -756,12 +836,23 @@ export const boardActions = {
       playbackRate: 1,
       showWelcome: false,
       projectFolderName: null,
+      projectFilePath: null,
+      projectSourceKind: null,
+      projectHandleKey: null,
       past: [],
       future: [],
     }));
   },
 
-  loadProject(project: BoardProject, folderName: string | null = null) {
+  loadProject(
+    project: BoardProject,
+    folderName: string | null = null,
+    meta?: {
+      filePath?: string | null;
+      sourceKind?: BoardProjectSourceKind | null;
+      handleKey?: string | null;
+    }
+  ) {
     const flat = flattenPanels(project);
     const firstPanel = flat[0]?.panel;
     if (!firstPanel) return;
@@ -779,10 +870,17 @@ export const boardActions = {
       playbackRate: 1,
       showWelcome: false,
       projectFolderName: folderName,
+      projectFilePath: meta?.filePath ?? null,
+      projectSourceKind: meta?.sourceKind ?? null,
+      projectHandleKey: meta?.handleKey ?? null,
       past: [],
       future: [],
     }));
-    boardActions.recordSavedProject(folderName);
+    boardActions.recordSavedProject(folderName, {
+      filePath: meta?.filePath ?? null,
+      sourceKind: meta?.sourceKind ?? null,
+      handleKey: meta?.handleKey ?? null,
+    });
   },
 
   resetNewProject() {

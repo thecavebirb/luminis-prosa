@@ -4831,9 +4831,18 @@ html[data-color-scheme="light"] .pill-split-group .tl-btn:hover:not(:disabled) {
   max-height: 360px;
 }
 
+.welcome-recent-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
 .welcome-recent-item {
   width: 100%;
-  padding: 8px 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 28px 8px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -4844,9 +4853,41 @@ html[data-color-scheme="light"] .pill-split-group .tl-btn:hover:not(:disabled) {
     border-color var(--transition-fast);
 }
 
+.welcome-recent-row:hover .welcome-recent-item,
 .welcome-recent-item:hover {
   background: var(--bg-hover);
   border-color: var(--border-subtle);
+}
+
+.welcome-recent-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.welcome-recent-row:hover .welcome-recent-remove,
+.welcome-recent-row:focus-within .welcome-recent-remove {
+  opacity: 1;
+}
+
+.welcome-recent-remove:hover {
+  background: var(--bg-active, var(--bg-hover));
+  color: var(--text-primary);
 }
 
 .welcome-recent-name {

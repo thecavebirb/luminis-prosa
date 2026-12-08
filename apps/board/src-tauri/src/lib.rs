@@ -23,6 +23,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::board_create_default_project,
+            commands::board_read_file_bytes,
+            commands::board_write_file_bytes,
+            commands::board_resolve_project_dir,
+            commands::board_prepare_save_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Luminis Board");

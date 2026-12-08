@@ -7,9 +7,11 @@ import {
   FolderOpen,
   Plus,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { FPS_PRESETS, RESOLUTION_PRESETS } from "../project/projectPresets";
 import { useBoardStore } from "../store/useBoardStore";
+import type { RecentBoardProject } from "../types/board";
 import { BoardLogo } from "./BoardLogo";
 
 interface BoardWelcomeViewProps {
@@ -22,6 +24,8 @@ interface BoardWelcomeViewProps {
   onOpenSample: () => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
+  onOpenRecent: (project: RecentBoardProject) => void;
+  onRemoveRecent: (project: RecentBoardProject) => void;
   onOpenSettings: () => void;
 }
 
@@ -30,6 +34,8 @@ export function BoardWelcomeView({
   onOpenSample,
   onOpenFile,
   onOpenFolder,
+  onOpenRecent,
+  onRemoveRecent,
   onOpenSettings,
 }: BoardWelcomeViewProps) {
   const recentProjects = useBoardStore((s) => s.recentProjects);
@@ -250,24 +256,43 @@ export function BoardWelcomeView({
             </div>
           ) : (
             <div className="welcome-recent-list">
-              {recentProjects.map((rp) => (
-                <button
-                  key={`${rp.id}-${rp.folderName ?? ""}`}
-                  type="button"
-                  className="welcome-recent-item"
-                  title="Open .lboard project"
-                  onClick={onOpenFile}
-                >
-                  <div className="welcome-recent-name">{rp.title}</div>
-                  <div className="welcome-recent-meta">
-                    {rp.resolution.width}×{rp.resolution.height} · {rp.fps} fps ·{" "}
-                    {rp.panelCount} {rp.panelCount === 1 ? "panel" : "panels"}
+              {recentProjects.map((rp) => {
+                const key =
+                  rp.filePath ??
+                  rp.handleKey ??
+                  `${rp.id}-${rp.folderName ?? ""}-${rp.savedAt}`;
+                const displayPath = rp.filePath ?? rp.folderName;
+                return (
+                  <div key={key} className="welcome-recent-row">
+                    <button
+                      type="button"
+                      className="welcome-recent-item"
+                      title={displayPath ?? "Open .lboard project"}
+                      onClick={() => onOpenRecent(rp)}
+                    >
+                      <div className="welcome-recent-name">{rp.title}</div>
+                      <div className="welcome-recent-meta">
+                        {rp.resolution.width}×{rp.resolution.height} · {rp.fps}{" "}
+                        fps · {rp.panelCount}{" "}
+                        {rp.panelCount === 1 ? "panel" : "panels"}
+                        {rp.sourceKind === "folder" ? " · Folder" : ""}
+                      </div>
+                      {displayPath && (
+                        <div className="welcome-recent-path">{displayPath}</div>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="welcome-recent-remove"
+                      title="Remove from recent list"
+                      aria-label={`Remove ${rp.title} from recent storyboards`}
+                      onClick={() => onRemoveRecent(rp)}
+                    >
+                      <X size={12} />
+                    </button>
                   </div>
-                  {rp.folderName && (
-                    <div className="welcome-recent-path">{rp.folderName}</div>
-                  )}
-                </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </aside>

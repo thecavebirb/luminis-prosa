@@ -174,6 +174,8 @@ export interface ShapeToolSettings {
   fillColor: string;
 }
 
+export type BoardProjectSourceKind = "file" | "folder";
+
 export interface RecentBoardProject {
   id: string;
   title: string;
@@ -182,6 +184,9 @@ export interface RecentBoardProject {
   panelCount: number;
   savedAt: string;
   folderName?: string;
+  filePath?: string;
+  sourceKind?: BoardProjectSourceKind;
+  handleKey?: string;
 }
 
 export interface BrushSettings {

@@ -1,3 +1,15 @@
+import {
+  isNativeNotFoundError,
+  isTauriRuntime,
+  pickBoardDirectoryPath,
+  pickOpenBoardFilePath,
+  pickSaveBoardFilePath,
+  prepareNativeSaveDir,
+  readNativeFileBytes,
+  readNativeOptionalFileBytes,
+  resolveNativeProjectDir,
+  writeNativeFileBytes,
+} from "../bridge/tauriBridge";
 import { preloadProjectImages } from "../canvas/imageCache";
 import { sanitizeFilename } from "../export/frameRenderer";
 import { saveExportBytes } from "../export/saveFile";
@@ -11,17 +23,25 @@ import {
   serializeLayerToSvg,
   serializePanelToSvg,
 } from "./panelSvg";
+import {
+  ensureHandlePermission,
+  loadRecentHandle,
+  saveRecentHandle,
+  type PersistableHandle,
+} from "./recentHandlesDb";
 import type {
   AudioClip,
   AudioTrack,
   BoardProject,
+  BoardProjectSourceKind,
   DrawingLayer,
   Panel,
+  RecentBoardProject,
   Scene,
   Stroke,
 } from "../types/board";
 
-interface DirHandle {
+interface DirHandle extends PersistableHandle {
   name: string;
   kind: "directory";
   getDirectoryHandle(
@@ -35,7 +55,7 @@ interface DirHandle {
   values(): AsyncIterable<DirHandle | FileHandle>;
 }
 
-interface FileHandle {
+interface FileHandle extends PersistableHandle {
   name: string;
   kind: "file";
   getFile(): Promise<File>;
@@ -63,10 +83,20 @@ const ENC = new TextEncoder();
 
 let activeProjectFileHandle: FileHandle | null = null;
 let activeProjectDirHandle: DirHandle | null = null;
+let activeProjectFilePath: string | null = null;
+let activeProjectDirPath: string | null = null;
 
 export function clearActiveProjectHandles() {
   activeProjectFileHandle = null;
   activeProjectDirHandle = null;
+  activeProjectFilePath = null;
+  activeProjectDirPath = null;
+}
+
+function basenameFromPath(fullPath: string): string {
+  const trimmed = fullPath.replace(/[\\/]+$/, "");
+  const parts = trimmed.split(/[\\/]/);
+  return parts[parts.length - 1] || trimmed;
 }
 
 function rationalTime(value: number, rate: number) {
@@ -551,6 +581,9 @@ async function readFileAtRelPath(
 export interface SaveProjectFileResult {
   saved: boolean;
   filename: string;
+  filePath?: string;
+  handleKey?: string;
+  sourceKind?: "file";
   fileCount: number;
   byteSize: number;
 }
@@ -570,6 +603,30 @@ export async function saveProjectFile(
     zipEntries.push({ name: relPath, data });
   }
   const archiveBytes = await buildZipArchiveCompressed(zipEntries);
+
+  if (isTauriRuntime()) {
+    let targetPath: string | null = saveAs ? null : activeProjectFilePath;
+    if (!targetPath) {
+      targetPath = await pickSaveBoardFilePath(safeName);
+      if (!targetPath) {
+        return { saved: false, filename: "", fileCount: 0, byteSize: 0 };
+      }
+    }
+    await writeNativeFileBytes(targetPath, archiveBytes);
+    activeProjectFilePath = targetPath;
+    activeProjectDirPath = null;
+    activeProjectFileHandle = null;
+    activeProjectDirHandle = null;
+    return {
+      saved: true,
+      filename: basenameFromPath(targetPath) || safeName,
+      filePath: targetPath,
+      sourceKind: "file",
+      fileCount: files.size,
+      byteSize: archiveBytes.byteLength,
+    };
+  }
+
   const win = window as WindowWithPickers;
 
   let handle: FileHandle | null = saveAs ? null : activeProjectFileHandle;
@@ -600,9 +657,17 @@ export async function saveProjectFile(
     await writable.write(safeCopy);
     await writable.close();
     activeProjectFileHandle = handle;
+    activeProjectDirHandle = null;
+    activeProjectFilePath = null;
+    activeProjectDirPath = null;
+    const filename = handle.name || safeName;
+    const candidateKey = `file:${project.id}:${filename}`;
+    const persisted = await saveRecentHandle(candidateKey, handle);
     return {
       saved: true,
-      filename: handle.name || safeName,
+      filename,
+      handleKey: persisted ? candidateKey : undefined,
+      sourceKind: "file",
       fileCount: files.size,
       byteSize: archiveBytes.byteLength,
     };
@@ -617,6 +682,7 @@ export async function saveProjectFile(
   return {
     saved: res.saved,
     filename: res.filename,
+    sourceKind: "file",
     fileCount: files.size,
     byteSize: archiveBytes.byteLength,
   };
@@ -765,12 +831,91 @@ export interface OpenProjectFileResult {
   opened: boolean;
   project?: BoardProject;
   filename?: string;
+  filePath?: string;
+  handleKey?: string;
+  sourceKind?: "file";
+}
+
+async function parseProjectBytes(
+  bytes: Uint8Array,
+  displayName: string
+): Promise<{ project: BoardProject; isZip: boolean }> {
+  const isZip =
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04;
+
+  if (isZip) {
+    const archiveMap = await readZipArchive(bytes);
+    // Support both root-level project.json and archives wrapped in a single top folder
+    let prefix = "";
+    if (!archiveMap.has("project.json")) {
+      for (const key of archiveMap.keys()) {
+        if (key.endsWith("/project.json")) {
+          prefix = key.slice(0, key.length - "project.json".length);
+          break;
+        }
+      }
+    }
+
+    const loaded = await hydrateProjectFromReader(
+      async (relPath) => archiveMap.get(`${prefix}${relPath}`) ?? null,
+      displayName.replace(/\.lboard$/i, "")
+    );
+    return { project: loaded, isZip: true };
+  }
+
+  // Fallback: single-file JSON backup
+  const parsed = JSON.parse(new TextDecoder().decode(bytes)) as BoardProject;
+  if (!parsed || !Array.isArray(parsed.scenes)) {
+    throw new Error(
+      "Unsupported file format. Expected a .lboard project file."
+    );
+  }
+  await preloadProjectImages(parsed);
+  return { project: parsed, isZip: false };
+}
+
+/**
+ * Opens a `.lboard` (or `.json`) project directly from a known native filesystem path (Tauri).
+ */
+export async function openProjectFileAtPath(
+  filePath: string
+): Promise<OpenProjectFileResult> {
+  const bytes = await readNativeFileBytes(filePath);
+  const filename = basenameFromPath(filePath);
+  const { project, isZip } = await parseProjectBytes(bytes, filename);
+
+  if (isZip && filename.toLowerCase().endsWith(".lboard")) {
+    activeProjectFilePath = filePath;
+    activeProjectDirPath = null;
+    activeProjectFileHandle = null;
+    activeProjectDirHandle = null;
+  } else {
+    clearActiveProjectHandles();
+  }
+
+  return {
+    opened: true,
+    project,
+    filename,
+    filePath,
+    sourceKind: "file",
+  };
 }
 
 /**
  * Opens a single-file `.lboard` package (or legacy `.lboard.json` backup).
  */
 export async function openProjectFile(): Promise<OpenProjectFileResult> {
+  if (isTauriRuntime()) {
+    const selectedPath = await pickOpenBoardFilePath();
+    if (!selectedPath) return { opened: false };
+    return openProjectFileAtPath(selectedPath);
+  }
+
   const win = window as WindowWithPickers;
   let file: File | null = null;
   let pickedHandle: FileHandle | null = null;
@@ -813,58 +958,39 @@ export async function openProjectFile(): Promise<OpenProjectFileResult> {
   if (!file) return { opened: false };
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const isZip =
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    bytes[2] === 0x03 &&
-    bytes[3] === 0x04;
+  const { project, isZip } = await parseProjectBytes(bytes, file.name);
 
-  if (isZip) {
-    const archiveMap = await readZipArchive(bytes);
-    // Support both root-level project.json and archives wrapped in a single top folder
-    let prefix = "";
-    if (!archiveMap.has("project.json")) {
-      for (const key of archiveMap.keys()) {
-        if (key.endsWith("/project.json")) {
-          prefix = key.slice(0, key.length - "project.json".length);
-          break;
-        }
-      }
-    }
-
-    const loaded = await hydrateProjectFromReader(
-      async (relPath) => archiveMap.get(`${prefix}${relPath}`) ?? null,
-      file.name.replace(/\.lboard$/i, "")
-    );
-    activeProjectFileHandle = file.name.toLowerCase().endsWith(".lboard")
-      ? pickedHandle
-      : null;
+  if (isZip && file.name.toLowerCase().endsWith(".lboard")) {
+    activeProjectFileHandle = pickedHandle;
     activeProjectDirHandle = null;
-    return {
-      opened: true,
-      project: loaded,
-      filename: file.name,
-    };
+    activeProjectFilePath = null;
+    activeProjectDirPath = null;
+  } else {
+    clearActiveProjectHandles();
   }
 
-  // Fallback: single-file JSON backup
-  const parsed = JSON.parse(new TextDecoder().decode(bytes)) as BoardProject;
-  if (!parsed || !Array.isArray(parsed.scenes)) {
-    throw new Error("Unsupported file format. Expected a .lboard project file.");
+  let handleKey: string | undefined;
+  if (pickedHandle) {
+    const candidateKey = `file:${project.id}:${file.name}`;
+    const persisted = await saveRecentHandle(candidateKey, pickedHandle);
+    if (persisted) handleKey = candidateKey;
   }
-  await preloadProjectImages(parsed);
-  clearActiveProjectHandles();
+
   return {
     opened: true,
-    project: parsed,
+    project,
     filename: file.name,
+    handleKey,
+    sourceKind: "file",
   };
 }
 
 export interface SaveProjectFolderResult {
   saved: boolean;
   folderName: string;
+  filePath?: string;
+  handleKey?: string;
+  sourceKind?: BoardProjectSourceKind;
   fileCount: number;
   usedZipFallback?: boolean;
 }
@@ -877,6 +1003,36 @@ export async function saveProjectToFolder(
   saveAs = false
 ): Promise<SaveProjectFolderResult> {
   const safeFolder = `${sanitizeFilename(project.title, "Storyboard")}.lboard`;
+
+  if (isTauriRuntime()) {
+    let targetDir: string | null = saveAs ? null : activeProjectDirPath;
+    if (!targetDir) {
+      const picked = await pickBoardDirectoryPath(
+        "Select Folder for Unpacked Storyboard"
+      );
+      if (!picked) {
+        return { saved: false, folderName: "", fileCount: 0 };
+      }
+      targetDir = await prepareNativeSaveDir(picked, safeFolder);
+    }
+
+    const files = await buildProjectFolderFiles(project);
+    for (const [relPath, bytes] of files.entries()) {
+      await writeNativeFileBytes(targetDir, bytes, relPath);
+    }
+    activeProjectDirPath = targetDir;
+    activeProjectFilePath = null;
+    activeProjectFileHandle = null;
+    activeProjectDirHandle = null;
+    return {
+      saved: true,
+      folderName: basenameFromPath(targetDir) || safeFolder,
+      filePath: targetDir,
+      sourceKind: "folder",
+      fileCount: files.size,
+    };
+  }
+
   const win = window as WindowWithPickers;
 
   if (typeof win.showDirectoryPicker === "function") {
@@ -910,9 +1066,16 @@ export async function saveProjectToFolder(
         await writeFileAtRelPath(targetDir, relPath, bytes);
       }
       activeProjectDirHandle = targetDir;
+      activeProjectFileHandle = null;
+      activeProjectFilePath = null;
+      activeProjectDirPath = null;
+      const candidateKey = `folder:${project.id}:${targetDir.name}`;
+      const persisted = await saveRecentHandle(candidateKey, targetDir);
       return {
         saved: true,
         folderName: targetDir.name,
+        handleKey: persisted ? candidateKey : undefined,
+        sourceKind: "folder",
         fileCount: files.size,
       };
     }
@@ -923,6 +1086,9 @@ export async function saveProjectToFolder(
   return {
     saved: singleRes.saved,
     folderName: singleRes.filename,
+    filePath: singleRes.filePath,
+    handleKey: singleRes.handleKey,
+    sourceKind: "file",
     fileCount: singleRes.fileCount,
     usedZipFallback: true,
   };
@@ -932,29 +1098,16 @@ export interface OpenProjectFolderResult {
   opened: boolean;
   project?: BoardProject;
   folderName?: string;
+  filePath?: string;
+  handleKey?: string;
+  sourceKind?: "folder";
 }
 
-/**
- * Opens an unpacked Luminis Board OTIO folder (`project.json` + `timeline.otio` + `panels/` + `assets/`).
- */
-export async function openProjectFromFolder(): Promise<OpenProjectFolderResult> {
-  const win = window as WindowWithPickers;
-  if (typeof win.showDirectoryPicker !== "function") {
-    throw new Error(
-      "Folder picking is not supported in this browser. Open a .lboard file instead."
-    );
-  }
-
-  let rootDir: DirHandle;
-  try {
-    rootDir = await win.showDirectoryPicker({ mode: "readwrite" });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      return { opened: false };
-    }
-    throw err;
-  }
-
+async function hydrateProjectFromDirHandle(
+  pickedDir: DirHandle,
+  writable: boolean
+): Promise<{ project: BoardProject; resolvedDir: DirHandle }> {
+  let rootDir = pickedDir;
   let projBytes = await readFileAtRelPath(rootDir, "project.json");
   if (!projBytes) {
     for await (const entry of rootDir.values()) {
@@ -980,14 +1133,200 @@ export async function openProjectFromFolder(): Promise<OpenProjectFolderResult> 
     rootDir.name.replace(/\.lboard$/i, "")
   );
 
-  activeProjectDirHandle = rootDir;
+  activeProjectDirHandle = writable ? rootDir : null;
   activeProjectFileHandle = null;
+  activeProjectFilePath = null;
+  activeProjectDirPath = null;
+
+  return { project: loadedProject, resolvedDir: rootDir };
+}
+
+/**
+ * Opens an unpacked Luminis Board OTIO folder directly from a native filesystem path (Tauri).
+ */
+export async function openProjectFolderAtPath(
+  folderPath: string
+): Promise<OpenProjectFolderResult> {
+  const resolvedDir = await resolveNativeProjectDir(folderPath);
+  const folderName = basenameFromPath(resolvedDir);
+  const loadedProject = await hydrateProjectFromReader(
+    (relPath) => readNativeOptionalFileBytes(resolvedDir, relPath),
+    folderName.replace(/\.lboard$/i, "")
+  );
+
+  activeProjectDirPath = resolvedDir;
+  activeProjectFilePath = null;
+  activeProjectFileHandle = null;
+  activeProjectDirHandle = null;
 
   return {
     opened: true,
     project: loadedProject,
-    folderName: rootDir.name,
+    folderName,
+    filePath: resolvedDir,
+    sourceKind: "folder",
   };
+}
+
+/**
+ * Opens an unpacked Luminis Board OTIO folder (`project.json` + `timeline.otio` + `panels/` + `assets/`).
+ */
+export async function openProjectFromFolder(): Promise<OpenProjectFolderResult> {
+  if (isTauriRuntime()) {
+    const selectedDir = await pickBoardDirectoryPath(
+      "Open Unpacked Luminis Board Folder"
+    );
+    if (!selectedDir) return { opened: false };
+    return openProjectFolderAtPath(selectedDir);
+  }
+
+  const win = window as WindowWithPickers;
+  if (typeof win.showDirectoryPicker !== "function") {
+    throw new Error(
+      "Folder picking is not supported in this browser. Open a .lboard file instead."
+    );
+  }
+
+  let pickedDir: DirHandle;
+  try {
+    pickedDir = await win.showDirectoryPicker({ mode: "readwrite" });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      return { opened: false };
+    }
+    throw err;
+  }
+
+  const { project: loadedProject, resolvedDir } =
+    await hydrateProjectFromDirHandle(pickedDir, true);
+
+  const candidateKey = `folder:${loadedProject.id}:${resolvedDir.name}`;
+  const persisted = await saveRecentHandle(candidateKey, resolvedDir);
+
+  return {
+    opened: true,
+    project: loadedProject,
+    folderName: resolvedDir.name,
+    handleKey: persisted ? candidateKey : undefined,
+    sourceKind: "folder",
+  };
+}
+
+export interface OpenRecentProjectResult {
+  opened: boolean;
+  needsRelink?: boolean;
+  notFound?: boolean;
+  project?: BoardProject;
+  filename?: string;
+  filePath?: string;
+  handleKey?: string;
+  sourceKind?: BoardProjectSourceKind;
+}
+
+/**
+ * Directly opens a recent project using its stored native path (Tauri) or IndexedDB
+ * File System Access handle (browser). Returns `{ needsRelink: true }` for legacy
+ * recent entries created before path/handle persistence existed.
+ */
+export async function openRecentProject(
+  entry: RecentBoardProject
+): Promise<OpenRecentProjectResult> {
+  if (isTauriRuntime() && entry.filePath) {
+    try {
+      if (entry.sourceKind === "folder") {
+        const res = await openProjectFolderAtPath(entry.filePath);
+        return {
+          opened: res.opened,
+          project: res.project,
+          filename: res.folderName,
+          filePath: res.filePath,
+          sourceKind: "folder",
+        };
+      }
+      const res = await openProjectFileAtPath(entry.filePath);
+      return {
+        opened: res.opened,
+        project: res.project,
+        filename: res.filename,
+        filePath: res.filePath,
+        sourceKind: "file",
+      };
+    } catch (err) {
+      if (isNativeNotFoundError(err)) {
+        return { opened: false, notFound: true };
+      }
+      throw err;
+    }
+  }
+
+  if (entry.handleKey) {
+    const handle = await loadRecentHandle<FileHandle | DirHandle>(
+      entry.handleKey
+    );
+    if (handle) {
+      const granted = await ensureHandlePermission(handle, "readwrite");
+      if (!granted) {
+        throw new Error(
+          `Permission denied to open ${entry.folderName ?? entry.title}.`
+        );
+      }
+
+      if (handle.kind === "directory") {
+        try {
+          const { project, resolvedDir } = await hydrateProjectFromDirHandle(
+            handle,
+            granted === "readwrite"
+          );
+          return {
+            opened: true,
+            project,
+            filename: resolvedDir.name,
+            handleKey: entry.handleKey,
+            sourceKind: "folder",
+          };
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "NotFoundError") {
+            return { opened: false, notFound: true };
+          }
+          throw err;
+        }
+      }
+
+      let file: File;
+      try {
+        file = await handle.getFile();
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "NotFoundError") {
+          return { opened: false, notFound: true };
+        }
+        throw err;
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { project, isZip } = await parseProjectBytes(bytes, file.name);
+      if (
+        isZip &&
+        file.name.toLowerCase().endsWith(".lboard") &&
+        granted === "readwrite"
+      ) {
+        activeProjectFileHandle = handle;
+        activeProjectDirHandle = null;
+        activeProjectFilePath = null;
+        activeProjectDirPath = null;
+      } else {
+        clearActiveProjectHandles();
+      }
+      return {
+        opened: true,
+        project,
+        filename: file.name,
+        handleKey: entry.handleKey,
+        sourceKind: "file",
+      };
+    }
+  }
+
+  return { opened: false, needsRelink: true };
 }
 
 /**

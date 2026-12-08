@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { applyThemeToDocument } from "@luminis/ui-tokens/themes";
 import { FileText, Layers, Palette, Video } from "lucide-react";
+import { extractErrorMessage } from "./bridge/tauriBridge";
 import { StageCanvas, evaluatePanelCamera, findExactKeyframe } from "./canvas";
 import { translateStroke } from "./canvas/vectorEngine";
 import {
@@ -27,6 +28,7 @@ import {
   clearActiveProjectHandles,
   openProjectFile,
   openProjectFromFolder,
+  openRecentProject,
   saveProjectFile,
   saveProjectToFolder,
 } from "./project/otioProjectIO";
@@ -37,7 +39,7 @@ import {
   useBoardStore,
 } from "./store/useBoardStore";
 import { TimelinePanel } from "./timeline";
-import type { CanvasTool } from "./types/board";
+import type { CanvasTool, RecentBoardProject } from "./types/board";
 
 type InspectorTab = "layers" | "color" | "camera" | "notes";
 
@@ -54,11 +56,12 @@ export function App() {
     tab: ExportTab;
     imageScope?: ImageExportScope;
   } | null>(null);
+  const openingProjectRef = useRef(false);
 
   const updater = useAppUpdater({
     appId: "board",
     appName: "Luminis Board",
-    fallbackVersion: "0.1.0",
+    fallbackVersion: "0.1.1",
   });
 
   const handleCheckUpdates = () => {
@@ -81,7 +84,11 @@ export function App() {
         saveAs
       );
       if (res.saved) {
-        boardActions.recordSavedProject(res.filename);
+        boardActions.recordSavedProject(res.filename, {
+          filePath: res.filePath ?? null,
+          sourceKind: res.sourceKind ?? "file",
+          handleKey: res.handleKey ?? null,
+        });
         const sizeLabel =
           res.byteSize >= 1024 * 1024
             ? `${(res.byteSize / (1024 * 1024)).toFixed(2)} MB`
@@ -94,7 +101,7 @@ export function App() {
       }
     } catch (err) {
       boardActions.notify(
-        err instanceof Error ? err.message : "Failed to save .lboard project."
+        extractErrorMessage(err) || "Failed to save .lboard project."
       );
     }
   };
@@ -107,7 +114,11 @@ export function App() {
         true
       );
       if (res.saved) {
-        boardActions.recordSavedProject(res.folderName);
+        boardActions.recordSavedProject(res.folderName, {
+          filePath: res.filePath ?? null,
+          sourceKind: res.sourceKind ?? "folder",
+          handleKey: res.handleKey ?? null,
+        });
         boardActions.notify(
           `Unpacked to ${res.folderName}/ (${res.fileCount} files)`
         );
@@ -116,7 +127,7 @@ export function App() {
       }
     } catch (err) {
       boardActions.notify(
-        err instanceof Error ? err.message : "Failed to save unpacked folder."
+        extractErrorMessage(err) || "Failed to save unpacked folder."
       );
     }
   };
@@ -125,12 +136,16 @@ export function App() {
     try {
       const res = await openProjectFile();
       if (res.opened && res.project) {
-        boardActions.loadProject(res.project, res.filename ?? null);
+        boardActions.loadProject(res.project, res.filename ?? null, {
+          filePath: res.filePath ?? null,
+          sourceKind: res.sourceKind ?? "file",
+          handleKey: res.handleKey ?? null,
+        });
         boardActions.notify(`Opened ${res.filename ?? res.project.title}`);
       }
     } catch (err) {
       boardActions.notify(
-        err instanceof Error ? err.message : "Failed to open .lboard file."
+        extractErrorMessage(err) || "Failed to open .lboard file."
       );
     }
   };
@@ -139,13 +154,63 @@ export function App() {
     try {
       const res = await openProjectFromFolder();
       if (res.opened && res.project) {
-        boardActions.loadProject(res.project, res.folderName ?? null);
+        boardActions.loadProject(res.project, res.folderName ?? null, {
+          filePath: res.filePath ?? null,
+          sourceKind: res.sourceKind ?? "folder",
+          handleKey: res.handleKey ?? null,
+        });
         boardActions.notify(`Opened ${res.folderName ?? res.project.title}`);
       }
     } catch (err) {
       boardActions.notify(
-        err instanceof Error ? err.message : "Failed to open project folder."
+        extractErrorMessage(err) || "Failed to open project folder."
       );
+    }
+  };
+
+  const handleOpenRecentProject = async (entry: RecentBoardProject) => {
+    if (openingProjectRef.current) return;
+    openingProjectRef.current = true;
+    try {
+      boardActions.notify(`Opening ${entry.title}...`);
+      const res = await openRecentProject(entry);
+      if (res.opened && res.project) {
+        boardActions.loadProject(
+          res.project,
+          res.filename ?? entry.folderName ?? null,
+          {
+            filePath: res.filePath ?? entry.filePath ?? null,
+            sourceKind: res.sourceKind ?? entry.sourceKind ?? "file",
+            handleKey: res.handleKey ?? entry.handleKey ?? null,
+          }
+        );
+        boardActions.notify(`Opened ${res.filename ?? res.project.title}`);
+        return;
+      }
+      if (res.notFound) {
+        boardActions.notify(
+          `Could not find "${entry.folderName ?? entry.title}" — it may have been moved or deleted.`
+        );
+        return;
+      }
+      if (res.needsRelink) {
+        boardActions.notify(
+          `Select "${entry.folderName ?? entry.title}" once to link it for direct opening.`
+        );
+        if (entry.sourceKind === "folder") {
+          await handleOpenProjectFolder();
+        } else {
+          await handleOpenProjectFile();
+        }
+        return;
+      }
+      boardActions.notify(null);
+    } catch (err) {
+      boardActions.notify(
+        extractErrorMessage(err) || "Failed to open recent project."
+      );
+    } finally {
+      openingProjectRef.current = false;
     }
   };
 
@@ -678,6 +743,8 @@ export function App() {
           }}
           onOpenFile={() => void handleOpenProjectFile()}
           onOpenFolder={() => void handleOpenProjectFolder()}
+          onOpenRecent={(rp) => void handleOpenRecentProject(rp)}
+          onRemoveRecent={(rp) => boardActions.removeRecentProject(rp)}
           onOpenSettings={() => setSettingsTab("appearance")}
         />
 
