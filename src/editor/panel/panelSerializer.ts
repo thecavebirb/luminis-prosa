@@ -7,23 +7,18 @@ import {
   PanelItem,
   PanelScriptDoc,
 } from "../../types/luminis";
+import {
+  countPanelScriptStats,
+  normalizeStoredCharacter,
+  stripPagePrefix,
+} from "./formatters";
+
+export { countPanelScriptStats };
 
 let panelSeq = 1;
 export function nextPanelId(prefix = "pn"): string {
   panelSeq += 1;
   return `${prefix}-${Date.now().toString(36)}-${panelSeq}`;
-}
-
-function formatSpeakerForMd(raw?: string): string {
-  const t = (raw || "CHARACTER").trim();
-  if (!t) return "CHARACTER";
-  const colon = t.indexOf(":");
-  const noColon = colon >= 0 ? `${t.slice(0, colon).trim()} ${t.slice(colon + 1).trim()}`.trim() : t;
-  const paren = noColon.indexOf("(");
-  if (paren > 0) {
-    return `${noColon.slice(0, paren).trim().toUpperCase()} ${noColon.slice(paren).trim()}`;
-  }
-  return noColon.toUpperCase();
 }
 
 export function serializePanelMarkdown(doc: PanelScriptDoc): string {
@@ -39,10 +34,14 @@ export function serializePanelMarkdown(doc: PanelScriptDoc): string {
 
   let continuousIdx = 0;
   doc.containers.forEach((c, cIdx) => {
-    const label =
-      doc.format === "comic"
-        ? `PAGE ${cIdx + 1} (${c.panels.length} ${c.panels.length === 1 ? "Panel" : "Panels"})`
-        : c.title || `EPISODE ${cIdx + 1}`;
+    let label: string;
+    if (doc.format === "comic") {
+      const base = `PAGE ${cIdx + 1} (${c.panels.length} ${c.panels.length === 1 ? "Panel" : "Panels"})`;
+      const suffix = stripPagePrefix(c.title, "comic");
+      label = suffix ? `${base} ${suffix}` : base;
+    } else {
+      label = c.title || `EPISODE ${cIdx + 1}`;
+    }
     out.push(`# ${label}`);
     if (c.hook?.trim()) {
       out.push(`<!-- hook: ${c.hook.trim()} -->`);
@@ -59,7 +58,7 @@ export function serializePanelMarkdown(doc: PanelScriptDoc): string {
       }
       for (const l of p.lines) {
         if (l.kind === "dialogue") {
-          out.push(`@dialogue ${formatSpeakerForMd(l.character)}: ${l.text}`);
+          out.push(`@dialogue ${normalizeStoredCharacter(l.character)}: ${l.text}`);
         } else if (l.kind === "caption") {
           out.push(`@caption: ${l.text}`);
         } else {
@@ -258,30 +257,6 @@ export function parsePanelMarkdown(raw: string): PanelScriptDoc {
   }
 
   return { format, title, author, issue_or_episode: issue, containers };
-}
-
-export function countPanelScriptStats(doc: PanelScriptDoc): {
-  containers: number;
-  panels: number;
-  words: number;
-  balloonsOverBudget: number;
-} {
-  const balloonLimit = doc.format === "webtoon" ? 25 : 30;
-  let panels = 0;
-  let words = 0;
-  let balloonsOverBudget = 0;
-  for (const c of doc.containers) {
-    panels += c.panels.length;
-    for (const p of c.panels) {
-      words += p.visual.trim() ? p.visual.trim().split(/\s+/).length : 0;
-      for (const l of p.lines) {
-        const w = l.text.trim() ? l.text.trim().split(/\s+/).length : 0;
-        words += w;
-        if (l.kind !== "sfx" && w > balloonLimit) balloonsOverBudget += 1;
-      }
-    }
-  }
-  return { containers: doc.containers.length, panels, words, balloonsOverBudget };
 }
 
 /**

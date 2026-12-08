@@ -6,8 +6,15 @@ import {
   PanelItem,
   PanelScriptDoc,
 } from "../../types/luminis";
+import {
+  formatPorterCharacterCue,
+  normalizeStoredCharacter,
+  stripPagePrefix,
+} from "./formatters";
 import { nextPanelId } from "./panelSerializer";
 import { panelSchema } from "./schema";
+
+export { formatPorterCharacterCue };
 
 export interface PanelDocMeta {
   format: PanelFormat;
@@ -18,65 +25,6 @@ export interface PanelDocMeta {
 
 function makeTextContent(text: string): PMNode[] {
   return text ? [panelSchema.text(text)] : [];
-}
-
-/**
- * Formats a stored speaker string like "MAN (weak)" or "VANCE" into Porter/Dark Horse cue form:
- * "MAN: (weak)" or "VANCE:". Preserves already-formatted cues like "CREATURE/SFX:" or "MAN: (weak)".
- */
-export function formatPorterCharacterCue(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "CHARACTER:";
-  const colonIdx = trimmed.indexOf(":");
-  if (colonIdx >= 0) {
-    const speaker = trimmed.slice(0, colonIdx).trim().toUpperCase();
-    const rest = trimmed.slice(colonIdx + 1).trim();
-    return rest ? `${speaker}: ${rest}` : `${speaker}:`;
-  }
-  const parenIdx = trimmed.indexOf("(");
-  if (parenIdx > 0) {
-    const speaker = trimmed.slice(0, parenIdx).trim().toUpperCase();
-    const paren = trimmed.slice(parenIdx).trim();
-    return `${speaker}: ${paren}`;
-  }
-  return `${trimmed.toUpperCase()}:`;
-}
-
-/**
- * Normalizes a character cue into PanelLine.character without an embedded colon so Markdown
- * `@dialogue SPEAKER (cue): text` round-trips losslessly while preserving lowercase cues like "(weak)".
- */
-function normalizeStoredCharacter(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "CHARACTER";
-  const colonIdx = trimmed.indexOf(":");
-  if (colonIdx >= 0) {
-    const speaker = trimmed.slice(0, colonIdx).trim().toUpperCase();
-    const rest = trimmed.slice(colonIdx + 1).trim();
-    return rest ? `${speaker} ${rest}` : speaker || "CHARACTER";
-  }
-  const parenIdx = trimmed.indexOf("(");
-  if (parenIdx > 0) {
-    const speaker = trimmed.slice(0, parenIdx).trim().toUpperCase();
-    const paren = trimmed.slice(parenIdx).trim();
-    return `${speaker} ${paren}`;
-  }
-  return trimmed.toUpperCase();
-}
-
-/**
- * Strips leading auto-numbered prefix ("PAGE 1", "EPISODE 1", "PAGE 1 (2 Panels)") so the
- * editable suffix on a page_heading stays clean and never duplicates "PAGE 1 PAGE 1".
- */
-function stripPagePrefix(raw: string, format: PanelFormat): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  if (format === "comic") {
-    const m = /^PAGE\s+\d+(?:\s*\(\d+\s+Panels?\))?\s*(.*)$/i.exec(trimmed);
-    return m ? m[1].trim() : trimmed;
-  }
-  const m = /^EPISODE\s+\d+\s*(.*)$/i.exec(trimmed);
-  return m ? m[1].trim() : trimmed;
 }
 
 function inferShotFromVisual(text: string, fallback: string): string {

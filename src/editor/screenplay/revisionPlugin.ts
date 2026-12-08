@@ -27,7 +27,9 @@ export function createRevisionPlugin(getRevision: () => RevisionState): Plugin {
           const revSetId = revised[id];
           const isOmitted = omitted.has(id);
           if (revSetId || isOmitted) {
-            const color = revSetId ? setColorMap.get(revSetId) || "#3b82f6" : "#ef4444";
+            const color = revSetId
+              ? setColorMap.get(revSetId) || "var(--info)"
+              : "var(--danger)";
             decos.push(
               Decoration.node(offset, offset + node.nodeSize, {
                 class: `${revSetId ? "pm-block-revised" : ""} ${isOmitted ? "pm-scene-omitted" : ""}`.trim(),

@@ -1,7 +1,13 @@
 pub mod novel;
+pub mod panel;
 pub mod screenplay;
 
 pub use novel::{paginate_novel, NovelLine, NovelLineKind, NovelPage, PaginatedNovel};
+pub use panel::{
+    count_panel_stats, paginate_panel_script, panel_title_header_string, paper_dimensions_pt,
+    wrap_courier_text, PaginatedPanelScript, PanelPageCmd, PanelScriptStats, PANEL_BODY_SIZE,
+    PANEL_MARGIN_L, PANEL_MARGIN_R,
+};
 pub use screenplay::{
     max_lines_for_paper, paginate_screenplay, paginate_screenplay_with_options, BlockPageSpan,
     DualRow, PageRow, PaginatedScreenplay, ScreenplayElementKind, ScreenplayLine, ScreenplayPage,

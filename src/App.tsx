@@ -1,25 +1,48 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CharacterIsolationModal } from "./components/CharacterIsolationModal";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPalette, PaletteCommand } from "./components/CommandPalette";
-import { CoverEditorView } from "./components/CoverEditorView";
-import { ExportModal } from "./components/ExportModal";
 import { FindReplaceBar } from "./components/FindReplaceBar";
+import { FormattingToolbar } from "./components/FormattingToolbar";
 import { HeaderBar } from "./components/HeaderBar";
 import { IndexCardsView } from "./components/IndexCardsView";
-import { InsightsModal } from "./components/InsightsModal";
 import { InspectorSidebar } from "./components/InspectorSidebar";
 import { NavigatorSidebar } from "./components/NavigatorSidebar";
 import { NewFileModal } from "./components/NewFileModal";
 import { PanelEditor } from "./components/PanelEditor";
-import { RedlineModal } from "./components/RedlineModal";
 import { SplitReferencePane } from "./components/SplitReferencePane";
 import { StatusBar } from "./components/StatusBar";
-import {
-  StudioSettingsModal,
-  StudioSettingsSection,
-} from "./components/StudioSettingsModal";
+import type { StudioSettingsSection } from "./components/StudioSettingsModal";
 import { WelcomeView } from "./components/WelcomeView";
+
+const CharacterIsolationModal = lazy(() =>
+  import("./components/CharacterIsolationModal").then((m) => ({
+    default: m.CharacterIsolationModal,
+  }))
+);
+const CoverEditorView = lazy(() =>
+  import("./components/CoverEditorView").then((m) => ({
+    default: m.CoverEditorView,
+  }))
+);
+const ExportModal = lazy(() =>
+  import("./components/ExportModal").then((m) => ({ default: m.ExportModal }))
+);
+const InsightsModal = lazy(() =>
+  import("./components/InsightsModal").then((m) => ({ default: m.InsightsModal }))
+);
+const RedlineModal = lazy(() =>
+  import("./components/RedlineModal").then((m) => ({ default: m.RedlineModal }))
+);
+const StudioSettingsModal = lazy(() =>
+  import("./components/StudioSettingsModal").then((m) => ({
+    default: m.StudioSettingsModal,
+  }))
+);
 import { isTauriEnv } from "./bridge/tauriBridge";
+import {
+  CommonEditorHandle,
+  EditorFormatState,
+  EMPTY_FORMAT_STATE,
+} from "./editor/shared/editorHandle";
 import { NovelEditor, NovelEditorHandle } from "./editor/novel/NovelEditor";
 import { NovelElementType } from "./editor/novel/schema";
 import {
@@ -48,6 +71,7 @@ export function App() {
   const [activeSpEl, setActiveSpEl] = useState<ScreenplayElementType>("action");
   const [activeNvEl, setActiveNvEl] = useState<NovelElementType>("paragraph");
   const [activePnEl, setActivePnEl] = useState<PanelElementType>("panel");
+  const [formatState, setFormatState] = useState<EditorFormatState>(EMPTY_FORMAT_STATE);
   const [activePage, setActivePage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchCount, setSearchCount] = useState(0);
@@ -58,6 +82,13 @@ export function App() {
   const [settingsSection, setSettingsSection] = useState<StudioSettingsSection>("writing");
   const [sprintRunning, setSprintRunning] = useState(false);
   const [sprintSeconds, setSprintSeconds] = useState(15 * 60);
+
+  const getActiveEditor = (): CommonEditorHandle | null => {
+    if (!activeTab) return null;
+    if (activeTab.kind === "screenplay") return screenplayRef.current;
+    if (activeTab.kind === "panel") return panelRef.current;
+    return novelRef.current;
+  };
 
   useEffect(() => {
     if (!sprintRunning) return;
@@ -109,12 +140,7 @@ export function App() {
         }
       } else if (key === "x" && e.shiftKey) {
         if (activeTab && store.viewMode === "page") {
-          const cut =
-            activeTab.kind === "screenplay"
-              ? screenplayRef.current?.cutSelectionToText()
-              : activeTab.kind === "panel"
-              ? panelRef.current?.cutSelectionToText()
-              : novelRef.current?.cutSelectionToText();
+          const cut = getActiveEditor()?.cutSelectionToText();
           if (cut) {
             e.preventDefault();
             store.addBoneyardItem(cut);
@@ -136,13 +162,7 @@ export function App() {
 
   const jumpToBlock = (blockId: string) => {
     const runJump = () => {
-      if (activeTab?.kind === "screenplay") {
-        screenplayRef.current?.jumpToBlockId(blockId);
-      } else if (activeTab?.kind === "panel") {
-        panelRef.current?.jumpToBlockId(blockId);
-      } else {
-        novelRef.current?.jumpToBlockId(blockId);
-      }
+      getActiveEditor()?.jumpToBlockId(blockId);
       const el = document.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
       el?.scrollIntoView({ block: "center", behavior: "auto" });
     };
@@ -410,73 +430,82 @@ export function App() {
               }`}
             >
               <div className="editor-primary-pane">
+              {store.viewMode === "page" && (
+                <FormattingToolbar
+                  kind={activeTab.kind}
+                  panelDoc={
+                    activeTab.kind === "panel" ? (activeTab.doc as PanelScriptDoc) : null
+                  }
+                  activeScreenplayElement={activeSpEl}
+                  activeNovelElement={activeNvEl}
+                  activePanelElement={activePnEl}
+                  formatState={formatState}
+                  findOpen={store.findOpen}
+                  onUndo={() => getActiveEditor()?.undo()}
+                  onRedo={() => getActiveEditor()?.redo()}
+                  onToggleMark={(mark) => getActiveEditor()?.toggleInlineMark(mark)}
+                  onSelectScreenplayElement={(t) =>
+                    screenplayRef.current?.setElementType(t)
+                  }
+                  onSelectNovelElement={(t) => novelRef.current?.setElementType(t)}
+                  onSelectPanelElement={(t) => panelRef.current?.setElementType(t)}
+                  onToggleDualDialogue={() =>
+                    screenplayRef.current?.toggleDualDialogue()
+                  }
+                  onInsertSceneBreak={() => novelRef.current?.insertSceneBreak()}
+                  onCutToBoneyard={() => {
+                    const cut = getActiveEditor()?.cutSelectionToText();
+                    if (cut) {
+                      store.addBoneyardItem(cut);
+                      store.setRightSidebarOpen(true);
+                      store.setInspectorTab("boneyard");
+                    } else {
+                      store.notify(
+                        "Select text in the editor first to send it to the Boneyard."
+                      );
+                    }
+                  }}
+                  onToggleFind={() => store.setFindOpen((v) => !v)}
+                />
+              )}
+
               <FindReplaceBar
                 open={store.findOpen}
                 matchCount={searchCount}
                 activeMatchIndex={searchIdx}
-                onSearch={(q, cs) => {
-                  if (activeTab.kind === "screenplay") {
-                    screenplayRef.current?.setSearch(q, cs);
-                  } else if (activeTab.kind === "panel") {
-                    panelRef.current?.setSearch(q, cs);
-                  } else {
-                    novelRef.current?.setSearch(q, cs);
-                  }
-                }}
-                onStep={(d) => {
-                  if (activeTab.kind === "screenplay") {
-                    screenplayRef.current?.stepSearch(d);
-                  } else if (activeTab.kind === "panel") {
-                    panelRef.current?.stepSearch(d);
-                  } else {
-                    novelRef.current?.stepSearch(d);
-                  }
-                }}
-                onReplaceOne={(rep) => {
-                  if (activeTab.kind === "screenplay") {
-                    screenplayRef.current?.replaceOne(rep);
-                  } else if (activeTab.kind === "panel") {
-                    panelRef.current?.replaceOne(rep);
-                  } else {
-                    novelRef.current?.replaceOne(rep);
-                  }
-                }}
-                onReplaceAll={(rep) => {
-                  if (activeTab.kind === "screenplay") {
-                    screenplayRef.current?.replaceAll(rep);
-                  } else if (activeTab.kind === "panel") {
-                    panelRef.current?.replaceAll(rep);
-                  } else {
-                    novelRef.current?.replaceAll(rep);
-                  }
-                }}
+                onSearch={(q, cs) => getActiveEditor()?.setSearch(q, cs)}
+                onStep={(d) => getActiveEditor()?.stepSearch(d)}
+                onReplaceOne={(rep) => getActiveEditor()?.replaceOne(rep)}
+                onReplaceAll={(rep) => getActiveEditor()?.replaceAll(rep)}
                 onClose={() => store.setFindOpen(false)}
               />
 
               {store.viewMode === "cover" ? (
-                <CoverEditorView
-                  kind={activeTab.kind}
-                  doc={activeTab.doc}
-                  paperSize={store.paperSize}
-                  onUpdateScreenplayTitlePage={(entries) => {
-                    const sp = activeTab.doc as ScreenplayDoc;
-                    store.replaceActiveDocExternally({
-                      ...sp,
-                      title_page: entries,
-                    });
-                  }}
-                  onUpdateNovelMetadata={(meta) => {
-                    const nv = activeTab.doc as NovelDoc;
-                    store.replaceActiveDocExternally({
-                      ...nv,
-                      metadata: meta,
-                    });
-                  }}
-                  onUpdatePanelDoc={(nextPanel) => {
-                    store.replaceActiveDocExternally(nextPanel);
-                  }}
-                  onNotify={store.notify}
-                />
+                <Suspense fallback={null}>
+                  <CoverEditorView
+                    kind={activeTab.kind}
+                    doc={activeTab.doc}
+                    paperSize={store.paperSize}
+                    onUpdateScreenplayTitlePage={(entries) => {
+                      const sp = activeTab.doc as ScreenplayDoc;
+                      store.replaceActiveDocExternally({
+                        ...sp,
+                        title_page: entries,
+                      });
+                    }}
+                    onUpdateNovelMetadata={(meta) => {
+                      const nv = activeTab.doc as NovelDoc;
+                      store.replaceActiveDocExternally({
+                        ...nv,
+                        metadata: meta,
+                      });
+                    }}
+                    onUpdatePanelDoc={(nextPanel) => {
+                      store.replaceActiveDocExternally(nextPanel);
+                    }}
+                    onNotify={store.notify}
+                  />
+                </Suspense>
               ) : store.viewMode === "cards" && activeTab.kind === "panel" ? (
                 <div className="editor-scroll">
                   <PanelEditor
@@ -530,6 +559,7 @@ export function App() {
                       onDocChange={store.updateActiveDocFromEditor}
                       onBlockEdited={store.markBlockRevised}
                       onActiveElementChange={setActiveSpEl}
+                      onFormatStateChange={setFormatState}
                       onPaginationChange={(total, active) => {
                         setTotalPages(total);
                         setActivePage(active);
@@ -551,6 +581,7 @@ export function App() {
                       typewriterMode={store.typewriterMode}
                       onDocChange={store.updateActiveDocFromEditor}
                       onActiveElementChange={setActivePnEl}
+                      onFormatStateChange={setFormatState}
                       onPaginationChange={(total, active) => {
                         setTotalPages(total);
                         setActivePage(active);
@@ -572,6 +603,7 @@ export function App() {
                       typewriterMode={store.typewriterMode}
                       onDocChange={store.updateActiveDocFromEditor}
                       onActiveElementChange={setActiveNvEl}
+                      onFormatStateChange={setFormatState}
                       onTotalPagesChange={(total) => {
                         setTotalPages(total);
                         setActivePage(1);
@@ -661,12 +693,7 @@ export function App() {
                 onUpdateNote={store.updateInlineNote}
                 onDeleteNote={store.deleteInlineNote}
                 onCutSelectionToBoneyard={() => {
-                  const cut =
-                    activeTab.kind === "screenplay"
-                      ? screenplayRef.current?.cutSelectionToText()
-                      : activeTab.kind === "panel"
-                      ? panelRef.current?.cutSelectionToText()
-                      : novelRef.current?.cutSelectionToText();
+                  const cut = getActiveEditor()?.cutSelectionToText();
                   if (cut) {
                     store.addBoneyardItem(cut);
                   } else {
@@ -679,13 +706,7 @@ export function App() {
                 onInsertBoneyardToEditor={(text) => {
                   if (store.viewMode !== "page") store.setViewMode("page");
                   setTimeout(() => {
-                    if (activeTab.kind === "screenplay") {
-                      screenplayRef.current?.insertPlainText(text);
-                    } else if (activeTab.kind === "panel") {
-                      panelRef.current?.insertPlainText(text);
-                    } else {
-                      novelRef.current?.insertPlainText(text);
-                    }
+                    getActiveEditor()?.insertPlainText(text);
                   }, 30);
                 }}
                 codexEntries={activeTab.sidecar.codex}
@@ -741,44 +762,37 @@ export function App() {
         onClose={() => store.setPaletteOpen(false)}
       />
 
-      {activeTab && (
-        <ExportModal
-          open={store.exportOpen}
-          kind={activeTab.kind}
-          title={activeTab.title}
-          doc={activeTab.doc}
-          screenplayReports={store.screenplayReports}
-          novelReports={store.novelReports}
-          excludedSceneIds={activeTab.sidecar.excluded_scene_ids}
-          omittedSceneIds={activeTab.sidecar.revision.omitted_scene_ids}
-          onToggleExcludeScene={store.toggleExcludeScene}
-          paperSize={store.paperSize}
-          novelLayout={store.novelLayout}
-          showSceneNumbers={store.showSceneNumbers}
-          autoContd={store.autoContd}
-          onClose={() => store.setExportOpen(false)}
-          onNotify={store.notify}
-        />
-      )}
+      <Suspense fallback={null}>
+        {activeTab && store.exportOpen && (
+          <ExportModal
+            open={store.exportOpen}
+            kind={activeTab.kind}
+            title={activeTab.title}
+            doc={activeTab.doc}
+            screenplayReports={store.screenplayReports}
+            novelReports={store.novelReports}
+            excludedSceneIds={activeTab.sidecar.excluded_scene_ids}
+            omittedSceneIds={activeTab.sidecar.revision.omitted_scene_ids}
+            onToggleExcludeScene={store.toggleExcludeScene}
+            paperSize={store.paperSize}
+            novelLayout={store.novelLayout}
+            showSceneNumbers={store.showSceneNumbers}
+            autoContd={store.autoContd}
+            onClose={() => store.setExportOpen(false)}
+            onNotify={store.notify}
+          />
+        )}
 
-      <CharacterIsolationModal
-        characterName={store.isolatedCharacter}
-        doc={activeTab?.kind === "screenplay" ? (activeTab.doc as ScreenplayDoc) : null}
-        onClose={() => store.setIsolatedCharacter(null)}
-        onJumpToBlock={jumpToBlock}
-      />
+        {store.isolatedCharacter && (
+          <CharacterIsolationModal
+            characterName={store.isolatedCharacter}
+            doc={activeTab?.kind === "screenplay" ? (activeTab.doc as ScreenplayDoc) : null}
+            onClose={() => store.setIsolatedCharacter(null)}
+            onJumpToBlock={jumpToBlock}
+          />
+        )}
 
-      <NewFileModal
-        open={newFileModalOpen}
-        onClose={() => setNewFileModalOpen(false)}
-        onNewTemplate={store.openNewTemplate}
-        onOpenFile={store.openFromDisk}
-        onOpenFolder={store.openProjectFolder}
-        onImportFdx={store.importFdxFromDisk}
-      />
-
-      {activeTab && (
-        <>
+        {activeTab && insightsOpen && (
           <InsightsModal
             open={insightsOpen}
             kind={activeTab.kind}
@@ -789,7 +803,9 @@ export function App() {
             onJumpToBlock={jumpToBlock}
             onIsolateCharacter={(name) => store.setIsolatedCharacter(name)}
           />
+        )}
 
+        {activeTab && settingsOpen && (
           <StudioSettingsModal
             open={settingsOpen}
             initialSection={settingsSection}
@@ -858,20 +874,33 @@ export function App() {
               store.replaceActiveDocExternally({ ...nv, metadata: meta });
             }}
           />
-        </>
-      )}
+        )}
 
-      <RedlineModal
-        open={Boolean(store.redlineSnapshot)}
-        snapshot={store.redlineSnapshot}
-        diff={store.redlineDiff}
-        loading={store.redlineLoading}
-        onClose={store.closeSnapshotRedline}
-        onRestore={store.restoreTabSnapshot}
+        {store.redlineSnapshot && (
+          <RedlineModal
+            open={Boolean(store.redlineSnapshot)}
+            snapshot={store.redlineSnapshot}
+            diff={store.redlineDiff}
+            loading={store.redlineLoading}
+            onClose={store.closeSnapshotRedline}
+            onRestore={store.restoreTabSnapshot}
+          />
+        )}
+      </Suspense>
+
+      <NewFileModal
+        open={newFileModalOpen}
+        onClose={() => setNewFileModalOpen(false)}
+        onNewTemplate={store.openNewTemplate}
+        onOpenFile={store.openFromDisk}
+        onOpenFolder={store.openProjectFolder}
+        onImportFdx={store.importFdxFromDisk}
       />
 
       {store.toast && (
         <div
+          role="status"
+          aria-live="polite"
           style={{
             position: "fixed",
             bottom: 42,

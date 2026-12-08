@@ -60,7 +60,7 @@ export function NavigatorSidebar({
               className="icon-btn"
               style={{ height: 22, padding: "0 5px" }}
               onClick={onOpenProjectFolder}
-              title="Open Project Folder (Multi-file Binder / Scrivenings)"
+              title="Open Project Folder (Multi-file Binder / Scrivenings)" aria-label="Open Project Folder (Multi-file Binder / Scrivenings)"
             >
               <FolderTree size={13} />
             </button>

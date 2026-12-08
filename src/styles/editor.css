@@ -66,7 +66,7 @@
 
 /* ================= SCREENPLAY PAGE SHEET ================= */
 .screenplay-sheet {
-  width: 816px; /* 8.5in at 96dpi */
+  width: min(816px, calc(100% - 24px)); /* 8.5in at 96dpi, fluid on narrow viewports */
   min-height: 1056px; /* 11in at 96dpi */
   margin: 0 auto;
   background: var(--bg-page);
@@ -81,7 +81,7 @@
 }
 
 .screenplay-sheet.paper-a4 {
-  width: 794px;
+  width: min(794px, calc(100% - 24px));
   min-height: 1123px;
 }
 
@@ -258,7 +258,7 @@
 
 /* ================= NOVEL PAGE SHEETS ================= */
 .novel-sheet-book {
-  width: 624px; /* clean 6x9 scaled surface */
+  width: min(624px, calc(100% - 24px)); /* clean 6x9 scaled surface */
   min-height: 936px;
   margin: 0 auto;
   background: var(--bg-page);
@@ -272,7 +272,7 @@
 }
 
 .novel-sheet-shunn {
-  width: 816px;
+  width: min(816px, calc(100% - 24px));
   min-height: 1056px;
   margin: 0 auto;
   background: var(--bg-page);
@@ -542,9 +542,9 @@
 .screenplay-sheet.format-audio_drama .sp-action {
   counter-increment: audio-cue;
   padding: 4px 10px;
-  border-left: 2px solid var(--accent);
+  border: 1px solid var(--border-subtle);
   background: var(--accent-soft);
-  border-radius: 0 4px 4px 0;
+  border-radius: 4px;
   font-weight: 600;
 }
 .screenplay-sheet.format-audio_drama .sp-action::before {
@@ -556,7 +556,7 @@
 
 /* Shunn Short Story Format */
 .novel-sheet-short-story {
-  width: 816px;
+  width: min(816px, calc(100% - 24px));
   min-height: 1056px;
   margin: 0 auto;
   background: var(--bg-page);
@@ -829,4 +829,20 @@ html[data-white-pages="true"] .panel-item-card {
   --border-strong: rgba(30, 28, 26, 0.22);
   background: #fdfcfa;
   color: #1c1a17;
+}
+
+@media (max-width: 860px) {
+  .screenplay-sheet,
+  .screenplay-sheet.paper-a4,
+  .novel-sheet-book,
+  .novel-sheet-shunn,
+  .novel-sheet-short-story {
+    padding: 40px 24px 56px;
+  }
+  .screenplay-sheet .sp-character,
+  .screenplay-sheet .sp-dialogue,
+  .screenplay-sheet .sp-parenthetical {
+    margin-left: min(16%, 96px);
+    width: auto;
+  }
 }

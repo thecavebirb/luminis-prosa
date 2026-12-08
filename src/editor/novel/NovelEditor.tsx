@@ -2,19 +2,19 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { NovelBlock, NovelDoc, NovelLayout } from "../../types/luminis";
+import {
+  buildCommonEditorHandle,
+  CommonEditorHandle,
+  EditorFormatState,
+  getEditorFormatState,
+} from "../shared/editorHandle";
+import { createEnterGuardPlugin } from "../shared/enterGuardPlugin";
 import { createFocusPlugin } from "../shared/focusPlugin";
 import { createSmartTypographyPlugin } from "../shared/smartTypography";
-import {
-  createSearchPlugin,
-  replaceAllMatches,
-  replaceCurrentMatch,
-  searchPluginKey,
-  setSearchQuery,
-  stepSearchMatch,
-} from "../shared/searchPlugin";
+import { createSearchPlugin, searchPluginKey } from "../shared/searchPlugin";
 import { createTypewriterPlugin } from "../shared/typewriterPlugin";
 import { novelDocToPM, pmToNovelDoc } from "./convert";
 import {
@@ -27,18 +27,10 @@ import {
 import { createNovelPaginationPlugin } from "./paginationPlugin";
 import { NovelElementType, novelSchema } from "./schema";
 
-export interface NovelEditorHandle {
+export interface NovelEditorHandle extends CommonEditorHandle {
   setElementType: (t: NovelElementType) => void;
   insertSceneBreak: () => void;
   insertNote: (text: string) => void;
-  cutSelectionToText: () => string;
-  insertPlainText: (text: string) => void;
-  jumpToBlockId: (blockId: string) => void;
-  setSearch: (query: string, caseSensitive: boolean) => void;
-  stepSearch: (delta: number) => void;
-  replaceOne: (replacement: string) => void;
-  replaceAll: (replacement: string) => void;
-  focus: () => void;
 }
 
 interface NovelEditorProps {
@@ -51,6 +43,7 @@ interface NovelEditorProps {
   typewriterMode: boolean;
   onDocChange: (next: NovelDoc) => void;
   onActiveElementChange: (el: NovelElementType) => void;
+  onFormatStateChange?: (state: EditorFormatState) => void;
   onTotalPagesChange: (pages: number) => void;
   onNoteClick?: (blockId: string, noteText: string) => void;
   onSearchCountsChange?: (count: number, activeIndex: number) => void;
@@ -68,6 +61,7 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
       typewriterMode,
       onDocChange,
       onActiveElementChange,
+      onFormatStateChange,
       onTotalPagesChange,
       onNoteClick,
       onSearchCountsChange,
@@ -91,6 +85,8 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
     onDocChangeRef.current = onDocChange;
     const onActiveElRef = useRef(onActiveElementChange);
     onActiveElRef.current = onActiveElementChange;
+    const onFormatStateRef = useRef(onFormatStateChange);
+    onFormatStateRef.current = onFormatStateChange;
     const onPagesRef = useRef(onTotalPagesChange);
     onPagesRef.current = onTotalPagesChange;
     const onNoteClickRef = useRef(onNoteClick);
@@ -106,6 +102,7 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
         doc: pmDoc,
         plugins: [
           history(),
+          createEnterGuardPlugin(),
           createNovelInputRules(),
           createSmartTypographyPlugin(true),
           createNovelKeymap(),
@@ -152,6 +149,7 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
           }
           const parentName = nextState.selection.$from.parent.type.name as NovelElementType;
           onActiveElRef.current(parentName);
+          onFormatStateRef.current?.(getEditorFormatState(nextState));
 
           const ss = searchPluginKey.getState(nextState);
           if (ss) {
@@ -160,6 +158,10 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
         },
       });
       viewRef.current = view;
+      onActiveElRef.current(
+        view.state.selection.$from.parent.type.name as NovelElementType
+      );
+      onFormatStateRef.current?.(getEditorFormatState(view.state));
 
       return () => {
         view.destroy();
@@ -175,6 +177,7 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
     }, [layout, doc.metadata]);
 
     useImperativeHandle(ref, () => ({
+      ...buildCommonEditorHandle(viewRef),
       setElementType(t) {
         const view = viewRef.current;
         if (!view) return;
@@ -192,62 +195,6 @@ export const NovelEditor = forwardRef<NovelEditorHandle, NovelEditorProps>(
         if (!view) return;
         insertNovelInlineNote(text)(view.state, view.dispatch);
         view.focus();
-      },
-      cutSelectionToText() {
-        const view = viewRef.current;
-        if (!view) return "";
-        const { from, to, empty } = view.state.selection;
-        if (empty) return "";
-        const text = view.state.doc.textBetween(from, to, "\n\n").trim();
-        if (!text) return "";
-        view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
-        view.focus();
-        return text;
-      },
-      insertPlainText(text) {
-        const view = viewRef.current;
-        if (!view || !text) return;
-        view.dispatch(view.state.tr.insertText(text).scrollIntoView());
-        view.focus();
-      },
-      jumpToBlockId(blockId) {
-        const view = viewRef.current;
-        if (!view) return;
-        let targetPos: number | null = null;
-        view.state.doc.descendants((node, pos) => {
-          if (targetPos !== null) return false;
-          if (String(node.attrs.id || "") === blockId) {
-            targetPos = pos + 1;
-            return false;
-          }
-        });
-        if (targetPos !== null) {
-          const safePos = Math.min(targetPos, view.state.doc.content.size);
-          const tr = view.state.tr
-            .setSelection(TextSelection.near(view.state.doc.resolve(safePos)))
-            .scrollIntoView();
-          view.dispatch(tr);
-          view.focus();
-        }
-      },
-      setSearch(query, caseSensitive) {
-        const view = viewRef.current;
-        if (view) setSearchQuery(view, query, caseSensitive);
-      },
-      stepSearch(delta) {
-        const view = viewRef.current;
-        if (view) stepSearchMatch(view, delta);
-      },
-      replaceOne(replacement) {
-        const view = viewRef.current;
-        if (view) replaceCurrentMatch(view, replacement);
-      },
-      replaceAll(replacement) {
-        const view = viewRef.current;
-        if (view) replaceAllMatches(view, replacement);
-      },
-      focus() {
-        viewRef.current?.focus();
       },
     }));
 

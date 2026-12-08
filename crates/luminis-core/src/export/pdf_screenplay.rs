@@ -1,11 +1,10 @@
-use krilla::geom::{PathBuilder, Point};
+use krilla::geom::Point;
 use krilla::page::PageSettings;
-use krilla::paint::Stroke;
 use krilla::surface::Surface;
 use krilla::text::TextDirection;
 use krilla::Document;
 
-use crate::export::fonts::{draw_watermark, measure_text_pt, FontFamily, FontSet};
+use crate::export::fonts::{draw_hline, draw_watermark, measure_text_pt, FontFamily, FontSet};
 use crate::model::{PaperSize, ScreenplayDoc, TitlePageEntry};
 use crate::pagination::{
     paginate_screenplay_with_options, PageRow, PaginatedScreenplay, ScreenplayElementKind,
@@ -410,26 +409,12 @@ fn draw_spans(
         );
         let w = measure_text_pt(FontFamily::Courier, sp.bold, sp.italic, font_size, &sp.text);
         if sp.underline {
-            draw_hline(surface, x, y + 1.8, x + w);
+            draw_hline(surface, x, y + 1.8, x + w, 0.65, None);
         }
         if sp.strike {
-            draw_hline(surface, x, y - 3.6, x + w);
+            draw_hline(surface, x, y - 3.6, x + w, 0.65, None);
         }
         x += w;
-    }
-}
-
-fn draw_hline(surface: &mut Surface, x1: f32, y: f32, x2: f32) {
-    let mut pb = PathBuilder::new();
-    pb.move_to(x1, y);
-    pb.line_to(x2, y);
-    if let Some(path) = pb.finish() {
-        surface.set_stroke(Some(Stroke {
-            width: 0.65,
-            ..Default::default()
-        }));
-        surface.draw_path(&path);
-        surface.set_stroke(None);
     }
 }
 

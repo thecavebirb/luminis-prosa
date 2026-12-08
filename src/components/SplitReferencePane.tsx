@@ -332,7 +332,7 @@ export function SplitReferencePane({
             <button
               className="icon-btn"
               onClick={() => onSwitchToTab(selectedTab.tabId)}
-              title="Open this tab in the main editor"
+              title="Open this tab in the main editor" aria-label="Open this tab in the main editor"
             >
               <ArrowUpRight size={13} />
             </button>
@@ -345,10 +345,15 @@ export function SplitReferencePane({
                 ? "Switch to Horizontal (Stacked) Split"
                 : "Switch to Vertical (Side-by-Side) Split"
             }
+            aria-label={
+              splitMode === "vertical"
+                ? "Switch to Horizontal (Stacked) Split"
+                : "Switch to Vertical (Side-by-Side) Split"
+            }
           >
             {splitMode === "vertical" ? <Rows2 size={13} /> : <Columns2 size={13} />}
           </button>
-          <button className="icon-btn" onClick={onClose} title="Close Split Pane">
+          <button className="icon-btn" onClick={onClose} title="Close Split Pane" aria-label="Close Split Pane">
             <X size={13} />
           </button>
         </div>

@@ -59,6 +59,7 @@ export function FindReplaceBar({
         onChange={(e) => setReplacement(e.target.value)}
       />
       <button
+        type="button"
         className={`icon-btn ${caseSensitive ? "active" : ""}`}
         onClick={() => {
           const next = !caseSensitive;
@@ -66,26 +67,28 @@ export function FindReplaceBar({
           onSearch(query, next);
         }}
         title="Match Case"
+        aria-label="Match Case"
+        aria-pressed={caseSensitive}
       >
         Aa
       </button>
       <span className="kbd-hint" style={{ minWidth: 44, textAlign: "center" }}>
         {matchCount > 0 ? `${activeMatchIndex + 1}/${matchCount}` : "0"}
       </span>
-      <button className="icon-btn" onClick={() => onStep(-1)} title="Previous Match">
-        <ChevronUp size={14} />
+      <button type="button" className="icon-btn" onClick={() => onStep(-1)} title="Previous Match" aria-label="Previous Match">
+        <ChevronUp size={14} aria-hidden="true" />
       </button>
-      <button className="icon-btn" onClick={() => onStep(1)} title="Next Match">
-        <ChevronDown size={14} />
+      <button type="button" className="icon-btn" onClick={() => onStep(1)} title="Next Match" aria-label="Next Match">
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
-      <button className="tool-btn" onClick={() => onReplaceOne(replacement)}>
+      <button type="button" className="tool-btn" onClick={() => onReplaceOne(replacement)}>
         Replace
       </button>
-      <button className="tool-btn" onClick={() => onReplaceAll(replacement)}>
+      <button type="button" className="tool-btn" onClick={() => onReplaceAll(replacement)}>
         All
       </button>
-      <button className="icon-btn" onClick={onClose} title="Close">
-        <X size={14} />
+      <button type="button" className="icon-btn" onClick={onClose} title="Close" aria-label="Close Find and Replace">
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );

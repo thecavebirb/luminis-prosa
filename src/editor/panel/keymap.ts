@@ -1,10 +1,9 @@
-import { toggleMark } from "prosemirror-commands";
 import { InputRule, inputRules } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import { NodeType } from "prosemirror-model";
 import { Command, EditorState, TextSelection, Transaction } from "prosemirror-state";
 import { PanelFormat } from "../../types/luminis";
-import { formatPorterCharacterCue } from "./convert";
+import { formatPorterCharacterCue } from "./formatters";
 import { nextPanelId } from "./panelSerializer";
 import { PanelElementType, panelSchema } from "./schema";
 
@@ -47,6 +46,16 @@ function insertNextPanelElement(
   return true;
 }
 
+const RESET_TO_PANEL_ON_EMPTY = new Set<PanelElementType>([
+  "dialogue",
+  "character",
+  "caption",
+  "sfx",
+  "visual",
+  "scroll_cue",
+  "hook",
+]);
+
 function handleEnter(
   state: EditorState,
   dispatch?: (tr: Transaction) => void
@@ -58,17 +67,7 @@ function handleEnter(
   const isAtEnd = $from.parentOffset === parent.content.size;
   const isEmpty = parent.content.size === 0;
 
-  // Enter on an empty Dialogue / Character / Caption / SFX / Visual / Scroll Cue returns cleanly to Panel
-  if (
-    isEmpty &&
-    (curName === "dialogue" ||
-      curName === "character" ||
-      curName === "caption" ||
-      curName === "sfx" ||
-      curName === "visual" ||
-      curName === "scroll_cue" ||
-      curName === "hook")
-  ) {
+  if (isEmpty && RESET_TO_PANEL_ON_EMPTY.has(curName)) {
     return setCurrentPanelBlockType("panel")(state, dispatch);
   }
 
@@ -82,17 +81,15 @@ function handleEnter(
     return true;
   }
 
-  // Script Title -> Page / Episode heading
   if (curName === "script_title") {
     return insertNextPanelElement(state, dispatch, panelSchema.nodes.page_heading);
   }
 
-  // Page / Episode heading or Hook -> Panel 1.
   if (curName === "page_heading" || curName === "hook") {
     return insertNextPanelElement(state, dispatch, panelSchema.nodes.panel);
   }
 
-  // Character cue -> auto-format "MAN" -> "MAN:" / "MAN (weak)" -> "MAN: (weak)" and advance directly to Dialogue
+  // Character cue -> auto-format "MAN" -> "MAN:" / "MAN (weak)" -> "MAN: (weak)" and advance to Dialogue
   if (curName === "character") {
     if (dispatch) {
       const blockStart = $from.start($from.depth);
@@ -113,16 +110,9 @@ function handleEnter(
     return true;
   }
 
-  // From Panel, Dialogue, Caption, SFX, Visual, Scroll Cue -> next auto-numbered Panel (press Tab to switch!)
   return insertNextPanelElement(state, dispatch, panelSchema.nodes.panel);
 }
 
-/**
- * Fast comic-writer Tab ring:
- * After pressing Enter from a panel (which starts the next Panel),
- * 1 Tab = Character, 2 Tabs = Caption, 3 Tabs = SFX, 4 Tabs = Dialogue,
- * 5 Tabs = Page / Episode (auto-numbered!), (+ Scroll Cue for Webtoon).
- */
 function getTabCycle(format: PanelFormat): PanelElementType[] {
   return format === "webtoon"
     ? [
@@ -175,62 +165,29 @@ export function createPanelKeymap(getFormat: () => PanelFormat) {
     "Mod-8": setCurrentPanelBlockType("scroll_cue"),
     "Mod-9": setCurrentPanelBlockType("hook"),
     "Mod-0": setCurrentPanelBlockType("script_title"),
-    "Mod-b": toggleMark(panelSchema.marks.bold),
-    "Mod-i": toggleMark(panelSchema.marks.italic),
-    "Mod-u": toggleMark(panelSchema.marks.underline),
+  });
+}
+
+function panelBlockRule(pattern: RegExp, target: PanelElementType, idPrefix: string): InputRule {
+  return new InputRule(pattern, (state, _match, start, end) => {
+    const { $from } = state.selection;
+    if ($from.parent.type.name !== "panel" && $from.parent.type.name !== "visual") {
+      return null;
+    }
+    const pos = $from.before($from.depth);
+    return state.tr.delete(start, end).setNodeMarkup(pos, panelSchema.nodes[target], {
+      id: $from.parent.attrs.id || nextPanelId(idPrefix),
+    });
   });
 }
 
 export function createPanelInputRules() {
-  // Typing "PAGE " or "EPISODE " at start of a panel/visual line converts to auto-numbered page_heading
-  const pageRule = new InputRule(/^(PAGE|EPISODE)(?:\s+\d+)?\s$/i, (state, _match, start, end) => {
-    const { $from } = state.selection;
-    if ($from.parent.type.name !== "panel" && $from.parent.type.name !== "visual") {
-      return null;
-    }
-    const pos = $from.before($from.depth);
-    return state.tr.delete(start, end).setNodeMarkup(pos, panelSchema.nodes.page_heading, {
-      id: $from.parent.attrs.id || nextPanelId("pg"),
-    });
-  });
-
-  // Typing "CAPTION: " converts to caption block (CAPTION: renders automatically above)
-  const captionRule = new InputRule(/^CAPTION:\s$/i, (state, _match, start, end) => {
-    const { $from } = state.selection;
-    if ($from.parent.type.name !== "panel" && $from.parent.type.name !== "visual") {
-      return null;
-    }
-    const pos = $from.before($from.depth);
-    return state.tr.delete(start, end).setNodeMarkup(pos, panelSchema.nodes.caption, {
-      id: $from.parent.attrs.id || nextPanelId("ln"),
-    });
-  });
-
-  // Typing "SFX: " converts to sfx block (SFX: renders automatically above)
-  const sfxRule = new InputRule(/^SFX:\s$/i, (state, _match, start, end) => {
-    const { $from } = state.selection;
-    if ($from.parent.type.name !== "panel" && $from.parent.type.name !== "visual") {
-      return null;
-    }
-    const pos = $from.before($from.depth);
-    return state.tr.delete(start, end).setNodeMarkup(pos, panelSchema.nodes.sfx, {
-      id: $from.parent.attrs.id || nextPanelId("ln"),
-    });
-  });
-
-  // Typing "HOOK: " converts to hook block
-  const hookRule = new InputRule(/^HOOK:\s$/i, (state, _match, start, end) => {
-    const { $from } = state.selection;
-    if ($from.parent.type.name !== "panel" && $from.parent.type.name !== "visual") {
-      return null;
-    }
-    const pos = $from.before($from.depth);
-    return state.tr.delete(start, end).setNodeMarkup(pos, panelSchema.nodes.hook, {
-      id: $from.parent.attrs.id || nextPanelId("hk"),
-    });
-  });
-
   return inputRules({
-    rules: [pageRule, captionRule, sfxRule, hookRule],
+    rules: [
+      panelBlockRule(/^(PAGE|EPISODE)(?:\s+\d+)?\s$/i, "page_heading", "pg"),
+      panelBlockRule(/^CAPTION:\s$/i, "caption", "ln"),
+      panelBlockRule(/^SFX:\s$/i, "sfx", "ln"),
+      panelBlockRule(/^HOOK:\s$/i, "hook", "hk"),
+    ],
   });
 }

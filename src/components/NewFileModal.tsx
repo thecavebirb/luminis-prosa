@@ -45,6 +45,7 @@ export function NewFileModal({
         style={{ width: "min(680px, 92vw)", maxWidth: 680 }}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="New or Open Manuscript"
       >
         <div className="modal-header">

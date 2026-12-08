@@ -312,6 +312,11 @@ export function IndexCardsView({
                           ? "Restore Omitted Scene"
                           : "Mark Scene OMITTED (Revision Mode)"
                       }
+                      aria-label={
+                        omittedSet.has(card.block_id)
+                          ? "Restore Omitted Scene"
+                          : "Mark Scene OMITTED (Revision Mode)"
+                      }
                       onClick={() => onToggleOmitScene(card.block_id)}
                     >
                       <Ban size={12} />
@@ -320,7 +325,7 @@ export function IndexCardsView({
                   <button
                     className="icon-btn"
                     style={{ height: 22, padding: "0 5px" }}
-                    title="Insert Scene After"
+                    title="Insert Scene After" aria-label="Insert Scene After"
                     onClick={() => handleAdd(card.block_id)}
                   >
                     <Plus size={12} />
@@ -328,7 +333,7 @@ export function IndexCardsView({
                   <button
                     className="icon-btn"
                     style={{ height: 22, padding: "0 6px" }}
-                    title="Write Scene in Page View"
+                    title="Write Scene in Page View" aria-label="Write Scene in Page View"
                     onClick={() => onOpenCardInPage(card.block_id)}
                   >
                     <ArrowUpRight size={12} />
@@ -336,7 +341,7 @@ export function IndexCardsView({
                   <button
                     className="icon-btn"
                     style={{ height: 22, padding: "0 5px", color: "var(--danger)" }}
-                    title="Delete Scene"
+                    title="Delete Scene" aria-label="Delete Scene"
                     onClick={() => {
                       if (card.word_count > 10 && confirmDeleteId !== card.block_id) {
                         setConfirmDeleteId(card.block_id);
@@ -501,7 +506,7 @@ export function IndexCardsView({
                 <button
                   className="icon-btn"
                   style={{ height: 22, padding: "0 5px" }}
-                  title="Insert Scene After"
+                  title="Insert Scene After" aria-label="Insert Scene After"
                   onClick={() => handleAddNovel("scene", card.block_id)}
                 >
                   <Plus size={12} />
@@ -509,7 +514,7 @@ export function IndexCardsView({
                 <button
                   className="icon-btn"
                   style={{ height: 22, padding: "0 6px" }}
-                  title="Write in Page View"
+                  title="Write in Page View" aria-label="Write in Page View"
                   onClick={() => onOpenCardInPage(card.block_id)}
                 >
                   <ArrowUpRight size={12} />
@@ -517,7 +522,7 @@ export function IndexCardsView({
                 <button
                   className="icon-btn"
                   style={{ height: 22, padding: "0 5px", color: "var(--danger)" }}
-                  title="Delete Card"
+                  title="Delete Card" aria-label="Delete Card"
                   onClick={() => {
                     if (card.word_count > 10 && confirmDeleteId !== card.block_id) {
                       setConfirmDeleteId(card.block_id);

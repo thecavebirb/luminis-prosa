@@ -203,6 +203,35 @@ pub fn parse_panel_markdown(raw: &str) -> PanelScriptDoc {
     }
 }
 
+/// Extracts any custom suffix after a leading `PAGE N` / `PAGE N (X Panels)` prefix.
+pub fn strip_comic_page_prefix(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "";
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    if !upper.starts_with("PAGE ") {
+        return trimmed;
+    }
+    let after_page = trimmed[5..].trim_start();
+    let num_end = after_page
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(after_page.len());
+    if num_end == 0 {
+        return trimmed;
+    }
+    let rest = after_page[num_end..].trim_start();
+    if let Some(after_open) = rest.strip_prefix('(') {
+        if let Some(close) = after_open.find(')') {
+            let inside = after_open[..close].to_ascii_lowercase();
+            if inside.contains("panel") {
+                return after_open[close + 1..].trim();
+            }
+        }
+    }
+    rest
+}
+
 pub fn serialize_panel_markdown(doc: &PanelScriptDoc) -> String {
     let title = if doc.title.trim().is_empty() {
         "Untitled"
@@ -232,12 +261,20 @@ pub fn serialize_panel_markdown(doc: &PanelScriptDoc) -> String {
     let mut continuous_idx = 0usize;
     for (c_idx, c) in doc.containers.iter().enumerate() {
         let label = match doc.format {
-            PanelFormat::Comic => format!(
-                "PAGE {} ({} {})",
-                c_idx + 1,
-                c.panels.len(),
-                if c.panels.len() == 1 { "Panel" } else { "Panels" }
-            ),
+            PanelFormat::Comic => {
+                let base = format!(
+                    "PAGE {} ({} {})",
+                    c_idx + 1,
+                    c.panels.len(),
+                    if c.panels.len() == 1 { "Panel" } else { "Panels" }
+                );
+                let suffix = strip_comic_page_prefix(&c.title);
+                if suffix.is_empty() {
+                    base
+                } else {
+                    format!("{base} {suffix}")
+                }
+            }
             PanelFormat::Webtoon => {
                 if c.title.trim().is_empty() {
                     format!("EPISODE {}", c_idx + 1)

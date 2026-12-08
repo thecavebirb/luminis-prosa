@@ -70,27 +70,31 @@ export function HeaderBar({
 
         <div className="tab-strip" role="tablist" aria-label="Open documents">
           {tabs.map((tab) => (
-            <button
+            <div
               key={tab.tabId}
-              role="tab"
-              aria-selected={tab.tabId === activeTab?.tabId}
               className={`doc-tab ${tab.tabId === activeTab?.tabId ? "active" : ""}`}
-              onClick={() => onSelectTab(tab.tabId)}
-              title={tab.path ?? tab.title}
             >
-              {tab.dirty && <span className="dirty-dot" />}
-              <span className="doc-tab-title">{tab.title}</span>
-              <span
-                className="tab-close"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCloseTab(tab.tabId);
-                }}
-                aria-label={`Close ${tab.title}`}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab.tabId === activeTab?.tabId}
+                className="doc-tab-trigger"
+                onClick={() => onSelectTab(tab.tabId)}
+                title={tab.path ?? tab.title}
               >
-                <X size={12} />
-              </span>
-            </button>
+                {tab.dirty && <span className="dirty-dot" aria-hidden="true" />}
+                <span className="doc-tab-title">{tab.title}</span>
+              </button>
+              <button
+                type="button"
+                className="tab-close"
+                onClick={() => onCloseTab(tab.tabId)}
+                aria-label={`Close ${tab.title}`}
+                title={`Close ${tab.title}`}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
           ))}
           <button
             className="tab-new-btn"

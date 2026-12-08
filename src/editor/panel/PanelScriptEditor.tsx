@@ -2,21 +2,23 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { AutocompletePopup } from "../../components/AutocompletePopup";
 import { PanelScriptDoc, PaperSize } from "../../types/luminis";
-import { AutocompletePopupState } from "../screenplay/autocompletePlugin";
+import {
+  AutocompletePopupState,
+  CLOSED_AUTOCOMPLETE_STATE,
+} from "../shared/autocompletePlugin";
+import {
+  buildCommonEditorHandle,
+  CommonEditorHandle,
+  EditorFormatState,
+  getEditorFormatState,
+} from "../shared/editorHandle";
 import { createEnterGuardPlugin } from "../shared/enterGuardPlugin";
 import { createFocusPlugin } from "../shared/focusPlugin";
-import {
-  createSearchPlugin,
-  replaceAllMatches,
-  replaceCurrentMatch,
-  searchPluginKey,
-  setSearchQuery,
-  stepSearchMatch,
-} from "../shared/searchPlugin";
+import { createSearchPlugin, searchPluginKey } from "../shared/searchPlugin";
 import { createSmartTypographyPlugin } from "../shared/smartTypography";
 import { createTypewriterPlugin } from "../shared/typewriterPlugin";
 import {
@@ -24,6 +26,7 @@ import {
   createPanelAutocompletePlugin,
 } from "./autocompletePlugin";
 import { panelDocToPM, PanelDocMeta, pmToPanelDoc } from "./convert";
+import { buildPanelRunningHeader } from "./formatters";
 import {
   createPanelInputRules,
   createPanelKeymap,
@@ -33,16 +36,8 @@ import { createPanelNumberingPlugin } from "./numberingPlugin";
 import { createPanelPaginationPlugin, PanelPaginationMeta } from "./paginationPlugin";
 import { PanelElementType, panelSchema } from "./schema";
 
-export interface PanelScriptEditorHandle {
+export interface PanelScriptEditorHandle extends CommonEditorHandle {
   setElementType: (t: PanelElementType) => void;
-  cutSelectionToText: () => string;
-  insertPlainText: (text: string) => void;
-  jumpToBlockId: (blockId: string) => void;
-  setSearch: (query: string, caseSensitive: boolean) => void;
-  stepSearch: (delta: number) => void;
-  replaceOne: (replacement: string) => void;
-  replaceAll: (replacement: string) => void;
-  focus: () => void;
 }
 
 interface PanelScriptEditorProps {
@@ -54,21 +49,9 @@ interface PanelScriptEditorProps {
   typewriterMode: boolean;
   onDocChange: (next: PanelScriptDoc) => void;
   onActiveElementChange: (el: PanelElementType) => void;
+  onFormatStateChange?: (state: EditorFormatState) => void;
   onPaginationChange: (totalPages: number, activePage: number) => void;
   onSearchCountsChange?: (count: number, activeIndex: number) => void;
-}
-
-function buildRunningHeader(doc: PanelScriptDoc): string {
-  const title = (doc.title || "TITLE").trim().toUpperCase();
-  const issue = doc.issue_or_episode.trim()
-    ? doc.format === "webtoon"
-      ? `EP. ${doc.issue_or_episode.trim()}`
-      : `#${doc.issue_or_episode.trim()}`
-    : doc.format === "webtoon"
-    ? "WEBTOON"
-    : "ISSUE #1";
-  const author = (doc.author || "WRITER").trim().toUpperCase();
-  return `${title} / ${issue} / ${author}`;
 }
 
 export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScriptEditorProps>(
@@ -82,6 +65,7 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
       typewriterMode,
       onDocChange,
       onActiveElementChange,
+      onFormatStateChange,
       onPaginationChange,
       onSearchCountsChange,
     },
@@ -90,7 +74,7 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
     const mountRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
 
-    const runningHeader = buildRunningHeader(doc);
+    const runningHeader = buildPanelRunningHeader(doc);
     const runningHeaderRef = useRef(runningHeader);
     runningHeaderRef.current = runningHeader;
 
@@ -120,19 +104,14 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
     onDocChangeRef.current = onDocChange;
     const onActiveElRef = useRef(onActiveElementChange);
     onActiveElRef.current = onActiveElementChange;
+    const onFormatStateRef = useRef(onFormatStateChange);
+    onFormatStateRef.current = onFormatStateChange;
     const onPagChangeRef = useRef(onPaginationChange);
     onPagChangeRef.current = onPaginationChange;
     const onSearchCountRef = useRef(onSearchCountsChange);
     onSearchCountRef.current = onSearchCountsChange;
 
-    const [acState, setAcState] = useState<AutocompletePopupState>({
-      open: false,
-      items: [],
-      selectedIndex: 0,
-      replaceFrom: 0,
-      replaceTo: 0,
-      coords: { left: 0, top: 0, bottom: 0 },
-    });
+    const [acState, setAcState] = useState<AutocompletePopupState>(CLOSED_AUTOCOMPLETE_STATE);
 
     useEffect(() => {
       if (!mountRef.current) return;
@@ -181,6 +160,7 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
           const { $from } = nextState.selection;
           const parentName = $from.parent.type.name as PanelElementType;
           onActiveElRef.current(parentName);
+          onFormatStateRef.current?.(getEditorFormatState(nextState));
 
           const topBlockId =
             $from.depth >= 1 ? String($from.node(1).attrs.id || "") : "";
@@ -199,6 +179,7 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
       onPagChangeRef.current(paginationMetaRef.current.totalPages, 1);
       const initialEl = view.state.selection.$from.parent.type.name as PanelElementType;
       onActiveElRef.current(initialEl);
+      onFormatStateRef.current?.(getEditorFormatState(view.state));
 
       return () => {
         view.destroy();
@@ -214,71 +195,12 @@ export const PanelScriptEditor = forwardRef<PanelScriptEditorHandle, PanelScript
     }, [paperSize, doc.format, runningHeader]);
 
     useImperativeHandle(ref, () => ({
+      ...buildCommonEditorHandle(viewRef),
       setElementType(t) {
         const view = viewRef.current;
         if (!view) return;
         setCurrentPanelBlockType(t)(view.state, view.dispatch);
         view.focus();
-      },
-      cutSelectionToText() {
-        const view = viewRef.current;
-        if (!view) return "";
-        const { from, to, empty } = view.state.selection;
-        if (empty) return "";
-        const text = view.state.doc.textBetween(from, to, "\n\n").trim();
-        if (!text) return "";
-        view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
-        view.focus();
-        return text;
-      },
-      insertPlainText(text) {
-        const view = viewRef.current;
-        if (!view || !text) return;
-        view.dispatch(view.state.tr.insertText(text).scrollIntoView());
-        view.focus();
-      },
-      jumpToBlockId(blockId) {
-        const view = viewRef.current;
-        if (!view) return;
-        let targetPos: number | null = null;
-        view.state.doc.descendants((node, pos) => {
-          if (targetPos !== null) return false;
-          if (String(node.attrs.id || "") === blockId) {
-            targetPos = pos + 1;
-            return false;
-          }
-        });
-        if (targetPos !== null) {
-          const safePos = Math.min(targetPos, view.state.doc.content.size);
-          const tr = view.state.tr
-            .setSelection(TextSelection.near(view.state.doc.resolve(safePos)))
-            .scrollIntoView();
-          view.dispatch(tr);
-          view.focus();
-        }
-      },
-      setSearch(query, caseSensitive) {
-        const view = viewRef.current;
-        if (!view) return;
-        setSearchQuery(view, query, caseSensitive);
-      },
-      stepSearch(delta) {
-        const view = viewRef.current;
-        if (!view) return;
-        stepSearchMatch(view, delta);
-      },
-      replaceOne(replacement) {
-        const view = viewRef.current;
-        if (!view) return;
-        replaceCurrentMatch(view, replacement);
-      },
-      replaceAll(replacement) {
-        const view = viewRef.current;
-        if (!view) return;
-        replaceAllMatches(view, replacement);
-      },
-      focus() {
-        viewRef.current?.focus();
       },
     }));
 

@@ -251,6 +251,7 @@ export function StudioSettingsModal({
         className="modal-card studio-modal"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Studio Settings"
       >
         <div className="modal-header">

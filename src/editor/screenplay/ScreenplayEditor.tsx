@@ -2,20 +2,20 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap } from "prosemirror-commands";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { PaperSize, RevisionState, ScreenplayDoc, ScriptFormat } from "../../types/luminis";
+import { CLOSED_AUTOCOMPLETE_STATE } from "../shared/autocompletePlugin";
+import {
+  buildCommonEditorHandle,
+  CommonEditorHandle,
+  EditorFormatState,
+  getEditorFormatState,
+} from "../shared/editorHandle";
 import { createEnterGuardPlugin } from "../shared/enterGuardPlugin";
 import { createFocusPlugin } from "../shared/focusPlugin";
 import { createSmartTypographyPlugin } from "../shared/smartTypography";
-import {
-  createSearchPlugin,
-  replaceAllMatches,
-  replaceCurrentMatch,
-  searchPluginKey,
-  setSearchQuery,
-  stepSearchMatch,
-} from "../shared/searchPlugin";
+import { createSearchPlugin, searchPluginKey } from "../shared/searchPlugin";
 import { createTypewriterPlugin } from "../shared/typewriterPlugin";
 import {
   AutocompletePopupState,
@@ -43,18 +43,10 @@ import { createRevisionPlugin } from "./revisionPlugin";
 import { ScreenplayElementType, screenplaySchema } from "./schema";
 import { AutocompletePopup } from "../../components/AutocompletePopup";
 
-export interface ScreenplayEditorHandle {
+export interface ScreenplayEditorHandle extends CommonEditorHandle {
   setElementType: (t: ScreenplayElementType) => void;
   toggleDualDialogue: () => void;
   insertNote: (text: string) => void;
-  cutSelectionToText: () => string;
-  insertPlainText: (text: string) => void;
-  jumpToBlockId: (blockId: string) => void;
-  setSearch: (query: string, caseSensitive: boolean) => void;
-  stepSearch: (delta: number) => void;
-  replaceOne: (replacement: string) => void;
-  replaceAll: (replacement: string) => void;
-  focus: () => void;
 }
 
 interface ScreenplayEditorProps {
@@ -70,6 +62,7 @@ interface ScreenplayEditorProps {
   onDocChange: (next: ScreenplayDoc) => void;
   onBlockEdited?: (blockId: string) => void;
   onActiveElementChange: (el: ScreenplayElementType) => void;
+  onFormatStateChange?: (state: EditorFormatState) => void;
   onPaginationChange: (totalPages: number, activePage: number) => void;
   onNoteClick?: (blockId: string, noteText: string) => void;
   onSearchCountsChange?: (count: number, activeIndex: number) => void;
@@ -90,6 +83,7 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
       onDocChange,
       onBlockEdited,
       onActiveElementChange,
+      onFormatStateChange,
       onPaginationChange,
       onNoteClick,
       onSearchCountsChange,
@@ -122,6 +116,8 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
     onDocChangeRef.current = onDocChange;
     const onActiveElRef = useRef(onActiveElementChange);
     onActiveElRef.current = onActiveElementChange;
+    const onFormatStateRef = useRef(onFormatStateChange);
+    onFormatStateRef.current = onFormatStateChange;
     const onPagChangeRef = useRef(onPaginationChange);
     onPagChangeRef.current = onPaginationChange;
     const onNoteClickRef = useRef(onNoteClick);
@@ -129,14 +125,7 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
     const onSearchCountRef = useRef(onSearchCountsChange);
     onSearchCountRef.current = onSearchCountsChange;
 
-    const [acState, setAcState] = useState<AutocompletePopupState>({
-      open: false,
-      items: [],
-      selectedIndex: 0,
-      replaceFrom: 0,
-      replaceTo: 0,
-      coords: { left: 0, top: 0, bottom: 0 },
-    });
+    const [acState, setAcState] = useState<AutocompletePopupState>(CLOSED_AUTOCOMPLETE_STATE);
 
     useEffect(() => {
       if (!mountRef.current) return;
@@ -211,6 +200,7 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
           const { $from } = nextState.selection;
           const parentName = $from.parent.type.name as ScreenplayElementType;
           onActiveElRef.current(parentName);
+          onFormatStateRef.current?.(getEditorFormatState(nextState));
 
           const topBlockId =
             $from.depth >= 1 ? String($from.node(1).attrs.id || "") : "";
@@ -227,6 +217,10 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
 
       viewRef.current = view;
       onPagChangeRef.current(paginationMetaRef.current.totalPages, 1);
+      onActiveElRef.current(
+        view.state.selection.$from.parent.type.name as ScreenplayElementType
+      );
+      onFormatStateRef.current?.(getEditorFormatState(view.state));
 
       return () => {
         view.destroy();
@@ -244,6 +238,7 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
     }, [paperSize, revisionState]);
 
     useImperativeHandle(ref, () => ({
+      ...buildCommonEditorHandle(viewRef),
       setElementType(t) {
         const view = viewRef.current;
         if (!view) return;
@@ -261,62 +256,6 @@ export const ScreenplayEditor = forwardRef<ScreenplayEditorHandle, ScreenplayEdi
         if (!view) return;
         insertInlineNoteCommand(text)(view.state, view.dispatch);
         view.focus();
-      },
-      cutSelectionToText() {
-        const view = viewRef.current;
-        if (!view) return "";
-        const { from, to, empty } = view.state.selection;
-        if (empty) return "";
-        const text = view.state.doc.textBetween(from, to, "\n\n").trim();
-        if (!text) return "";
-        view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
-        view.focus();
-        return text;
-      },
-      insertPlainText(text) {
-        const view = viewRef.current;
-        if (!view || !text) return;
-        view.dispatch(view.state.tr.insertText(text).scrollIntoView());
-        view.focus();
-      },
-      jumpToBlockId(blockId) {
-        const view = viewRef.current;
-        if (!view) return;
-        let targetPos: number | null = null;
-        view.state.doc.descendants((node, pos) => {
-          if (targetPos !== null) return false;
-          if (String(node.attrs.id || "") === blockId) {
-            targetPos = pos + 1;
-            return false;
-          }
-        });
-        if (targetPos !== null) {
-          const safePos = Math.min(targetPos, view.state.doc.content.size);
-          const tr = view.state.tr
-            .setSelection(TextSelection.near(view.state.doc.resolve(safePos)))
-            .scrollIntoView();
-          view.dispatch(tr);
-          view.focus();
-        }
-      },
-      setSearch(query, caseSensitive) {
-        const view = viewRef.current;
-        if (view) setSearchQuery(view, query, caseSensitive);
-      },
-      stepSearch(delta) {
-        const view = viewRef.current;
-        if (view) stepSearchMatch(view, delta);
-      },
-      replaceOne(replacement) {
-        const view = viewRef.current;
-        if (view) replaceCurrentMatch(view, replacement);
-      },
-      replaceAll(replacement) {
-        const view = viewRef.current;
-        if (view) replaceAllMatches(view, replacement);
-      },
-      focus() {
-        viewRef.current?.focus();
       },
     }));
 

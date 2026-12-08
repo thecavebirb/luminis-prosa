@@ -30,6 +30,7 @@ export function InsightsModal({
         className="modal-card insights-modal"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Manuscript Insights"
       >
         <div className="modal-header">

@@ -1,14 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open as dialogOpen, save as dialogSave } from "@tauri-apps/plugin-dialog";
 import {
-  generateDocxBytes,
-  generateFdxXml,
-  generateNovelEpubBytes,
-  generateNovelPdfBytes,
-  generatePanelPdfBytes,
-  generateScreenplayPdfBytes,
-} from "./browserExporters";
-import {
   parseFdxBrowser,
   parseFountainBrowser,
   parseNovelMarkdownBrowser,
@@ -258,23 +250,51 @@ export async function saveDocumentToPath(
   return { path: targetPath, savedAt };
 }
 
+export interface ExportDocumentOptions {
+  format: ExportRequest["format"];
+  kind: DocumentKind;
+  document: DocumentPayload;
+  suggestedTitle: string;
+  paperSize: PaperSize;
+  novelLayout: NovelLayout;
+  showSceneNumbers: boolean;
+  autoContd: boolean;
+  showMoreContd?: boolean;
+  includeTitlePage?: boolean;
+  watermark?: string;
+  excludedSceneIds?: string[];
+  omittedSceneIds?: string[];
+  pageBreakPerComicPage?: boolean;
+}
+
+function bytesToBlob(bytes: Uint8Array, type: string): Blob {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return new Blob([copy], { type });
+}
+
 export async function exportDocument(
-  format: ExportRequest["format"],
-  kind: DocumentKind,
-  document: DocumentPayload,
-  suggestedTitle: string,
-  paperSize: PaperSize,
-  novelLayout: NovelLayout,
-  showSceneNumbers: boolean,
-  autoContd: boolean,
-  showMoreContd = true,
-  includeTitlePage = true,
-  watermark = "",
-  excludedSceneIds: string[] = [],
-  omittedSceneIds: string[] = [],
-  pageBreakPerComicPage = true
+  options: ExportDocumentOptions
 ): Promise<string | null> {
+  const {
+    format,
+    kind,
+    document,
+    suggestedTitle,
+    paperSize,
+    novelLayout,
+    showSceneNumbers,
+    autoContd,
+    showMoreContd = true,
+    includeTitlePage = true,
+    watermark = "",
+    excludedSceneIds = [],
+    omittedSceneIds = [],
+    pageBreakPerComicPage = true,
+  } = options;
+
   if (!isTauriEnv()) {
+    const exporters = await import("./browserExporters");
     const base = slugify(suggestedTitle);
     const ext = format === "markdown" ? "md" : format;
     const filename = `${base}.${ext}`;
@@ -291,16 +311,14 @@ export async function exportDocument(
             }
           : document.doc;
       if (format === "pdf") {
-        const bytes = generatePanelPdfBytes(
+        const bytes = exporters.generatePanelPdfBytes(
           filteredPanel,
           paperSize,
           includeTitlePage,
           pageBreakPerComicPage,
           watermark
         );
-        const copy = new Uint8Array(bytes.byteLength);
-        copy.set(bytes);
-        blob = new Blob([copy], { type: "application/pdf" });
+        blob = bytesToBlob(bytes, "application/pdf");
       } else {
         const text =
           format === "txt"
@@ -315,7 +333,7 @@ export async function exportDocument(
     if (format === "pdf") {
       const bytes =
         document.kind === "screenplay"
-          ? generateScreenplayPdfBytes(
+          ? exporters.generateScreenplayPdfBytes(
               document.doc,
               paperSize,
               showSceneNumbers,
@@ -324,35 +342,32 @@ export async function exportDocument(
               includeTitlePage,
               watermark
             )
-          : generateNovelPdfBytes(
+          : exporters.generateNovelPdfBytes(
               document.doc,
               novelLayout,
               includeTitlePage,
               watermark
             );
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      blob = new Blob([copy], { type: "application/pdf" });
+      blob = bytesToBlob(bytes, "application/pdf");
     } else if (format === "fdx" && document.kind === "screenplay") {
-      blob = new Blob([generateFdxXml(document.doc)], {
+      blob = new Blob([exporters.generateFdxXml(document.doc)], {
         type: "application/xml;charset=utf-8",
       });
     } else if (format === "epub" && document.kind === "novel") {
-      const bytes = generateNovelEpubBytes(document.doc);
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      blob = new Blob([copy], { type: "application/epub+zip" });
+      blob = bytesToBlob(
+        exporters.generateNovelEpubBytes(document.doc),
+        "application/epub+zip"
+      );
     } else if (format === "docx") {
-      const bytes = generateDocxBytes(
+      const bytes = exporters.generateDocxBytes(
         document.kind === "screenplay" ? "screenplay" : "novel",
         document.doc,
         paperSize
       );
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      blob = new Blob([copy], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
+      blob = bytesToBlob(
+        bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      );
     } else {
       const text =
         document.kind === "screenplay"

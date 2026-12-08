@@ -1,8 +1,8 @@
 use base64::Engine;
 use krilla::color::rgb;
-use krilla::geom::{Point, Transform};
+use krilla::geom::{PathBuilder, Point, Transform};
 use krilla::num::NormalizedF32;
-use krilla::paint::Fill;
+use krilla::paint::{Fill, Stroke};
 use krilla::surface::Surface;
 use krilla::text::{Font, TextDirection};
 use ttf_parser::Face;
@@ -115,6 +115,59 @@ pub fn measure_text_pt(
         width_units += adv as u32;
     }
     width_units as f32 * scale
+}
+
+pub fn draw_hline(
+    surface: &mut Surface,
+    x1: f32,
+    y: f32,
+    x2: f32,
+    width: f32,
+    color: Option<rgb::Color>,
+) {
+    let mut pb = PathBuilder::new();
+    pb.move_to(x1, y);
+    pb.line_to(x2, y);
+    if let Some(path) = pb.finish() {
+        let mut stroke = Stroke {
+            width,
+            ..Default::default()
+        };
+        if let Some(c) = color {
+            stroke.paint = c.into();
+        }
+        surface.set_stroke(Some(stroke));
+        surface.draw_path(&path);
+        surface.set_stroke(None);
+    }
+}
+
+pub fn draw_colored_text(
+    surface: &mut Surface,
+    font: Font,
+    size: f32,
+    x: f32,
+    y: f32,
+    text: &str,
+    color: rgb::Color,
+) {
+    if text.is_empty() {
+        return;
+    }
+    surface.set_fill(Some(Fill {
+        paint: color.into(),
+        opacity: NormalizedF32::ONE,
+        rule: Default::default(),
+    }));
+    surface.draw_text(
+        Point::from_xy(x, y),
+        font,
+        size,
+        text,
+        false,
+        TextDirection::LeftToRight,
+    );
+    surface.set_fill(None);
 }
 
 pub fn draw_watermark(

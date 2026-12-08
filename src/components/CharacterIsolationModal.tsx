@@ -71,6 +71,9 @@ export function CharacterIsolationModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card redline-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Dialogue Pass: ${target}`}
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "min(680px, 92vw)",
@@ -93,8 +96,8 @@ export function CharacterIsolationModal({
               </div>
             </div>
           </div>
-          <button className="icon-btn" onClick={onClose} title="Close">
-            <X size={15} />
+          <button type="button" className="icon-btn" onClick={onClose} title="Close" aria-label="Close dialogue pass">
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
 

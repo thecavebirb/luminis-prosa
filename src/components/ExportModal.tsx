@@ -155,22 +155,22 @@ export function ExportModal({
           : kind === "panel"
           ? { kind: "panel", doc: doc as PanelScriptDoc }
           : { kind: "novel", doc: doc as NovelDoc };
-      const out = await exportDocument(
+      const out = await exportDocument({
         format,
         kind,
-        payload,
-        title,
-        exportPaper,
-        exportNovelLayout,
-        expSceneNumbers,
-        expAutoContd,
-        expMoreContd,
+        document: payload,
+        suggestedTitle: title,
+        paperSize: exportPaper,
+        novelLayout: exportNovelLayout,
+        showSceneNumbers: expSceneNumbers,
+        autoContd: expAutoContd,
+        showMoreContd: expMoreContd,
         includeTitlePage,
         watermark,
         excludedSceneIds,
         omittedSceneIds,
-        pageBreakPerComicPage
-      );
+        pageBreakPerComicPage,
+      });
       if (out) {
         onNotify(`Exported: ${out}`);
         onClose();
@@ -188,6 +188,7 @@ export function ExportModal({
         className="modal-card"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Export Document"
       >
         <div className="modal-header">

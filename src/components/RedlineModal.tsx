@@ -33,6 +33,9 @@ export function RedlineModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card redline-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Snapshot Redline: ${snapshot.label || "Auto Snapshot"}`}
         onClick={(e) => e.stopPropagation()}
         style={{ width: "min(780px, 92vw)", maxHeight: "84vh", display: "flex", flexDirection: "column" }}
       >
@@ -48,8 +51,8 @@ export function RedlineModal({
               </div>
             </div>
           </div>
-          <button className="icon-btn" onClick={onClose} title="Close">
-            <X size={15} />
+          <button type="button" className="icon-btn" onClick={onClose} title="Close" aria-label="Close snapshot redline">
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
 

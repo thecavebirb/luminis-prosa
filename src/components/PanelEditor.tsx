@@ -233,7 +233,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                     className="icon-btn"
                     style={{ height: 26, color: "var(--danger)" }}
                     onClick={() => deleteContainer(container.id)}
-                    title={isWebtoon ? "Delete Episode" : "Delete Page"}
+                    title={isWebtoon ? "Delete Episode" : "Delete Page"} aria-label={isWebtoon ? "Delete Episode" : "Delete Page"}
                   >
                     <Trash2 size={13} />
                   </button>
@@ -319,7 +319,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                             style={{ height: 24, padding: "0 5px" }}
                             onClick={() => movePanel(container.id, pIdx, -1)}
                             disabled={pIdx === 0}
-                            title="Move Panel Up"
+                            title="Move Panel Up" aria-label="Move Panel Up"
                           >
                             <ArrowUp size={12} />
                           </button>
@@ -328,7 +328,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                             style={{ height: 24, padding: "0 5px" }}
                             onClick={() => movePanel(container.id, pIdx, 1)}
                             disabled={pIdx === container.panels.length - 1}
-                            title="Move Panel Down"
+                            title="Move Panel Down" aria-label="Move Panel Down"
                           >
                             <ArrowDown size={12} />
                           </button>
@@ -336,7 +336,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                             className="icon-btn"
                             style={{ height: 24, padding: "0 5px" }}
                             onClick={() => addPanel(container.id, panel.id)}
-                            title="Insert Panel Below"
+                            title="Insert Panel Below" aria-label="Insert Panel Below"
                           >
                             <Plus size={12} />
                           </button>
@@ -344,7 +344,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                             className="icon-btn"
                             style={{ height: 24, padding: "0 5px", color: "var(--danger)" }}
                             onClick={() => deletePanel(container.id, panel.id)}
-                            title="Delete Panel"
+                            title="Delete Panel" aria-label="Delete Panel"
                           >
                             <Trash2 size={12} />
                           </button>
@@ -430,7 +430,7 @@ export function PanelEditor({ doc, onDocChange }: PanelEditorProps) {
                                       lines: p.lines.filter((x) => x.id !== line.id),
                                     }))
                                   }
-                                  title="Remove line"
+                                  title="Remove line" aria-label="Remove line"
                                 >
                                   <Trash2 size={11} />
                                 </button>

@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import {
   AutocompletePopupState,
   AutocompleteSuggestion,
-} from "../editor/screenplay/autocompletePlugin";
+} from "../editor/shared/autocompletePlugin";
 
 interface Props {
   state: AutocompletePopupState;

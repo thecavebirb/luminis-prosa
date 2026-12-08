@@ -287,7 +287,7 @@ export function CodexPanel({
             onChange={(e) => setNotes(e.target.value)}
           />
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 4 }}>
-            <button className="icon-btn" onClick={resetForm} title="Cancel">
+            <button className="icon-btn" onClick={resetForm} title="Cancel" aria-label="Cancel">
               <X size={13} />
             </button>
             <button className="primary-btn" style={{ height: 26, padding: "0 10px" }} onClick={saveForm}>
@@ -321,7 +321,7 @@ export function CodexPanel({
                     className="icon-btn"
                     style={{ height: 22, padding: "0 5px" }}
                     onClick={() => startEdit(entry)}
-                    title="Edit Codex entry"
+                    title="Edit Codex entry" aria-label="Edit Codex entry"
                   >
                     <Pencil size={12} />
                   </button>
@@ -329,7 +329,7 @@ export function CodexPanel({
                     className="icon-btn"
                     style={{ height: 22, padding: "0 5px", color: "var(--danger)" }}
                     onClick={() => onDeleteEntry(entry.id)}
-                    title="Delete Codex entry"
+                    title="Delete Codex entry" aria-label="Delete Codex entry"
                   >
                     <Trash2 size={12} />
                   </button>

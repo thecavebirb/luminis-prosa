@@ -419,7 +419,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px" }}
-                          title="Edit Note"
+                          title="Edit Note" aria-label="Edit Note"
                           onClick={() => {
                             setEditingKey(`${nKey}::${idx}`);
                             setEditingText(n.text);
@@ -430,7 +430,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px", color: "var(--danger)" }}
-                          title="Delete Note"
+                          title="Delete Note" aria-label="Delete Note"
                           onClick={() => onDeleteNote(n.block_id, n.text)}
                         >
                           <Trash2 size={12} />
@@ -454,7 +454,7 @@ export function InspectorSidebar({
                           <button
                             className="icon-btn"
                             onClick={() => setEditingKey(null)}
-                            title="Cancel"
+                            title="Cancel" aria-label="Cancel"
                           >
                             <X size={13} />
                           </button>
@@ -544,7 +544,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px" }}
-                          title="Insert at cursor"
+                          title="Insert at cursor" aria-label="Insert at cursor"
                           onClick={() => onInsertBoneyardToEditor(item.text)}
                         >
                           <ArrowLeftToLine size={12} />
@@ -552,7 +552,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px" }}
-                          title="Copy text"
+                          title="Copy text" aria-label="Copy text"
                           onClick={() => navigator.clipboard?.writeText(item.text)}
                         >
                           <Copy size={12} />
@@ -560,7 +560,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px" }}
-                          title="Edit clipping"
+                          title="Edit clipping" aria-label="Edit clipping"
                           onClick={() => {
                             setEditingCutId(item.id);
                             setEditingCutText(item.text);
@@ -571,7 +571,7 @@ export function InspectorSidebar({
                         <button
                           className="icon-btn"
                           style={{ height: 22, padding: "0 5px", color: "var(--danger)" }}
-                          title="Delete permanently"
+                          title="Delete permanently" aria-label="Delete permanently"
                           onClick={() => onDeleteBoneyardItem(item.id)}
                         >
                           <Trash2 size={12} />
@@ -592,7 +592,7 @@ export function InspectorSidebar({
                           <button
                             className="icon-btn"
                             onClick={() => setEditingCutId(null)}
-                            title="Cancel"
+                            title="Cancel" aria-label="Cancel"
                           >
                             <X size={13} />
                           </button>
@@ -938,14 +938,14 @@ export function InspectorSidebar({
                     <button
                       className="icon-btn"
                       onClick={() => onCompareSnapshot(s)}
-                      title="Compare snapshot against current draft (Redline)"
+                      title="Compare snapshot against current draft (Redline)" aria-label="Compare snapshot against current draft (Redline)"
                     >
                       <GitCompare size={13} />
                     </button>
                     <button
                       className="icon-btn"
                       onClick={() => onRestoreSnapshot(s.id)}
-                      title="Restore this snapshot"
+                      title="Restore this snapshot" aria-label="Restore this snapshot"
                     >
                       <RotateCcw size={13} />
                     </button>
