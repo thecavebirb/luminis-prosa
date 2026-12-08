@@ -61,7 +61,7 @@ export function App() {
   const updater = useAppUpdater({
     appId: "board",
     appName: "Luminis Board",
-    fallbackVersion: "0.1.1",
+    fallbackVersion: "0.1.2",
   });
 
   const handleCheckUpdates = () => {
@@ -388,7 +388,7 @@ export function App() {
         }
         if (key === "b") {
           e.preventDefault();
-          boardActions.splitPanelAtPlayhead();
+          boardActions.splitAtPlayhead();
           return;
         }
         if (key === "0") {
@@ -569,6 +569,12 @@ export function App() {
           if (s.selectedStrokeIds.length > 0) {
             e.preventDefault();
             boardActions.deleteSelectedStrokes();
+          } else if (s.selectedAudioClip) {
+            e.preventDefault();
+            boardActions.deleteAudioClip(
+              s.selectedAudioClip.trackId,
+              s.selectedAudioClip.clipId
+            );
           }
           break;
         case "escape":
@@ -576,6 +582,8 @@ export function App() {
             return;
           } else if (settingsTab) {
             setSettingsTab(null);
+          } else if (s.selectedAudioClip) {
+            boardActions.selectAudioClip(null);
           } else {
             boardActions.clearSelection();
           }

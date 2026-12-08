@@ -127,6 +127,10 @@ export interface AudioClip {
   startFrame: number;
   durationFrames: number;
   sourceInFrame: number;
+  /** Original un-trimmed source duration in frames so trimmed edges can be extended back out */
+  sourceDurationFrames?: number;
+  /** Playback speed multiplier (0.25 .. 4.0, default 1.0) */
+  playbackRate?: number;
   gain: number;
 }
 

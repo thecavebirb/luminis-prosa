@@ -95,6 +95,56 @@ export function formatTimecode(frame: number, fps: number): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}:${pad(frames)}`;
 }
 
+/**
+ * Parses an editable timeline timestamp into a 0-based frame index.
+ * Accepts `HH:MM:SS:FF`, `MM:SS:FF`, `MM:SS(.frac)`, seconds (`2.5s` / `2.5`), or frame count (`48` / `48f`).
+ */
+export function parseTimecode(input: string, fps: number): number | null {
+  const raw = input.trim().toLowerCase();
+  if (!raw) return null;
+  const safeFps = Math.max(1, Math.round(fps));
+  const exactFps = Math.max(1, fps);
+
+  if (raw.includes(":") || raw.includes(";")) {
+    const parts = raw.split(/[:;]/).map((p) => p.trim());
+    if (parts.some((p) => p === "")) return null;
+    if (parts.length === 4) {
+      const nums = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : NaN));
+      if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null;
+      const [h, m, s, f] = nums;
+      return (h * 3600 + m * 60 + s) * safeFps + f;
+    }
+    if (parts.length === 3) {
+      const nums = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : NaN));
+      if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null;
+      const [m, s, f] = nums;
+      return (m * 60 + s) * safeFps + f;
+    }
+    if (parts.length === 2) {
+      if (!/^\d+$/.test(parts[0]) || !/^\d+(?:\.\d+)?$/.test(parts[1])) {
+        return null;
+      }
+      const m = Number(parts[0]);
+      const s = Number(parts[1]);
+      return Math.round((m * 60 + s) * exactFps);
+    }
+    return null;
+  }
+
+  const secMatch = raw.match(/^(\d+(?:\.\d+)?)s$/);
+  if (secMatch) {
+    return Math.round(Number(secMatch[1]) * exactFps);
+  }
+  if (/^\d*\.\d+$/.test(raw)) {
+    return Math.round(Number(raw) * exactFps);
+  }
+  const frameMatch = raw.match(/^(?:f|#)?(\d+)f?$/);
+  if (frameMatch) {
+    return Number(frameMatch[1]);
+  }
+  return null;
+}
+
 function makeInitialLayers(): DrawingLayer[] {
   return [
     {
@@ -440,6 +490,7 @@ export interface BoardState {
   activePanelId: string;
   activeLayerId: string;
   selectedStrokeIds: string[];
+  selectedAudioClip: { trackId: string; clipId: string } | null;
   clipboardStrokes: Stroke[];
   clipboardCameraPose: CameraPose | null;
   playheadFrame: number;
@@ -485,6 +536,7 @@ let state: BoardState = {
   activePanelId: initialPanel.id,
   activeLayerId: initialPanel.layers[0].id,
   selectedStrokeIds: [],
+  selectedAudioClip: null,
   clipboardStrokes: [],
   clipboardCameraPose: null,
   playheadFrame: 0,
@@ -809,6 +861,7 @@ export const boardActions = {
       activePanelId: firstPanel.id,
       activeLayerId: firstPanel.layers[0].id,
       selectedStrokeIds: [],
+      selectedAudioClip: null,
       playheadFrame: 0,
       isPlaying: false,
       playbackRate: 1,
@@ -831,6 +884,7 @@ export const boardActions = {
       activePanelId: firstPanel.id,
       activeLayerId: firstPanel.layers[0].id,
       selectedStrokeIds: [],
+      selectedAudioClip: null,
       playheadFrame: 0,
       isPlaying: false,
       playbackRate: 1,
@@ -865,6 +919,7 @@ export const boardActions = {
       activePanelId: firstPanel.id,
       activeLayerId: firstPanel.layers[0].id,
       selectedStrokeIds: [],
+      selectedAudioClip: null,
       playheadFrame: 0,
       isPlaying: false,
       playbackRate: 1,
@@ -941,6 +996,7 @@ export const boardActions = {
         activeLayerId: nextLayerId,
         selectedStrokeIds:
           hit.panel.id === prev.activePanelId ? prev.selectedStrokeIds : [],
+        selectedAudioClip: null,
         playheadFrame:
           jumpPlayhead && !playheadInside ? hit.startFrame : prev.playheadFrame,
       };
@@ -2373,6 +2429,9 @@ export const boardActions = {
     recordHistory = false
   ) {
     const clamped = Math.max(4, Math.min(2400, Math.round(durationFrames)));
+    const existing = findPanel(state.project, panelId);
+    if (existing && existing.durationFrames === clamped) return;
+
     const apply = (project: BoardProject) =>
       updatePanelById(project, panelId, (p) => ({
         ...p,
@@ -2380,6 +2439,107 @@ export const boardActions = {
         cameraKeyframes: p.cameraKeyframes.map((k) => ({
           ...k,
           frame: Math.min(clamped - 1, k.frame),
+        })),
+      }));
+
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  /**
+   * Rolling edit between two adjacent panels: moves the cut boundary by `deltaFrames`
+   * (+delta grows `prevPanelId` and shrinks `nextPanelId`; -delta does the opposite),
+   * keeping total timeline length and downstream clips locked in place.
+   */
+  rollPanelCut(
+    prevPanelId: string,
+    nextPanelId: string,
+    deltaFrames: number,
+    recordHistory = true
+  ) {
+    const prevPanel = findPanel(state.project, prevPanelId);
+    const nextPanel = findPanel(state.project, nextPanelId);
+    if (!prevPanel || !nextPanel) return;
+
+    const minDelta = Math.max(
+      4 - prevPanel.durationFrames,
+      nextPanel.durationFrames - 2400
+    );
+    const maxDelta = Math.min(
+      2400 - prevPanel.durationFrames,
+      nextPanel.durationFrames - 4
+    );
+    const delta = Math.max(minDelta, Math.min(maxDelta, Math.round(deltaFrames)));
+    if (delta === 0) return;
+
+    const prevDur = prevPanel.durationFrames + delta;
+    const nextDur = nextPanel.durationFrames - delta;
+
+    const apply = (project: BoardProject) => ({
+      ...project,
+      scenes: project.scenes.map((scene) => ({
+        ...scene,
+        panels: scene.panels.map((p) => {
+          if (p.id === prevPanelId) {
+            return {
+              ...p,
+              durationFrames: prevDur,
+              cameraKeyframes: p.cameraKeyframes.map((k) => ({
+                ...k,
+                frame: Math.min(prevDur - 1, k.frame),
+              })),
+            };
+          }
+          if (p.id === nextPanelId) {
+            return {
+              ...p,
+              durationFrames: nextDur,
+              cameraKeyframes: p.cameraKeyframes.map((k) => ({
+                ...k,
+                frame: Math.max(0, Math.min(nextDur - 1, k.frame - delta)),
+              })),
+            };
+          }
+          return p;
+        }),
+      })),
+    });
+
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  /**
+   * Trims frames off the start of a panel (used on the first panel's left edge),
+   * shifting its camera keyframes so their timeline timing remains aligned.
+   */
+  trimPanelStart(
+    panelId: string,
+    trimFrames: number,
+    recordHistory = true
+  ) {
+    const panel = findPanel(state.project, panelId);
+    if (!panel) return;
+    const trim = Math.max(
+      panel.durationFrames - 2400,
+      Math.min(panel.durationFrames - 4, Math.round(trimFrames))
+    );
+    if (trim === 0) return;
+    const nextDur = panel.durationFrames - trim;
+
+    const apply = (project: BoardProject) =>
+      updatePanelById(project, panelId, (p) => ({
+        ...p,
+        durationFrames: nextDur,
+        cameraKeyframes: p.cameraKeyframes.map((k) => ({
+          ...k,
+          frame: Math.max(0, Math.min(nextDur - 1, k.frame - trim)),
         })),
       }));
 
@@ -2406,6 +2566,33 @@ export const boardActions = {
   },
 
   // ---- Audio Tracks ----
+  selectAudioClip(trackId: string | null, clipId: string | null = null) {
+    setState((prev) => ({
+      ...prev,
+      selectedAudioClip: trackId && clipId ? { trackId, clipId } : null,
+      selectedStrokeIds: trackId && clipId ? [] : prev.selectedStrokeIds,
+    }));
+  },
+
+  /**
+   * Splits the selected audio clip if the playhead is inside it; otherwise splits the active panel.
+   */
+  splitAtPlayhead() {
+    const sel = state.selectedAudioClip;
+    if (sel) {
+      const track = state.project.audioTracks.find((t) => t.id === sel.trackId);
+      const clip = track?.clips.find((c) => c.id === sel.clipId);
+      if (track && !track.locked && clip) {
+        const offset = state.playheadFrame - clip.startFrame;
+        if (offset >= 4 && clip.durationFrames - offset >= 4) {
+          boardActions.splitAudioClipAtPlayhead(sel.trackId, sel.clipId);
+          return;
+        }
+      }
+    }
+    boardActions.splitPanelAtPlayhead();
+  },
+
   toggleAudioTrackFlag(trackId: string, flag: "muted" | "solo" | "locked") {
     setState((prev) => ({
       ...prev,
@@ -2419,53 +2606,233 @@ export const boardActions = {
   },
 
   addAudioClip(trackId: string, clip: AudioClip) {
+    commitProject(
+      (project) => ({
+        ...project,
+        audioTracks: project.audioTracks.map((t) =>
+          t.id === trackId ? { ...t, clips: [...t.clips, clip] } : t
+        ),
+      }),
+      { selectedAudioClip: { trackId, clipId: clip.id } }
+    );
+  },
+
+  moveAudioClip(
+    trackId: string,
+    clipId: string,
+    startFrame: number,
+    recordHistory = false
+  ) {
+    const clamped = Math.max(0, Math.round(startFrame));
+    const apply = (project: BoardProject) => ({
+      ...project,
+      audioTracks: project.audioTracks.map((t) =>
+        t.id === trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.id === clipId ? { ...c, startFrame: clamped } : c
+              ),
+            }
+          : t
+      ),
+    });
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  trimAudioClip(
+    trackId: string,
+    clipId: string,
+    patch: {
+      startFrame: number;
+      durationFrames: number;
+      sourceInFrame: number;
+      playbackRate?: number;
+    },
+    recordHistory = true
+  ) {
+    const nextStart = Math.max(0, Math.round(patch.startFrame));
+    const nextDur = Math.max(4, Math.round(patch.durationFrames));
+    const nextSourceIn = Math.max(0, Math.round(patch.sourceInFrame));
+
+    const apply = (project: BoardProject) => ({
+      ...project,
+      audioTracks: project.audioTracks.map((t) =>
+        t.id === trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) => {
+                if (c.id !== clipId) return c;
+                const nextRate =
+                  patch.playbackRate !== undefined
+                    ? Math.max(
+                        0.25,
+                        Math.min(4, Math.round(patch.playbackRate * 100) / 100)
+                      )
+                    : c.playbackRate ?? 1;
+                const prevRate = c.playbackRate ?? 1;
+                const sourceDurationFrames = Math.max(
+                  c.sourceDurationFrames ??
+                    Math.round(c.sourceInFrame + c.durationFrames * prevRate),
+                  Math.round(nextSourceIn + nextDur * nextRate)
+                );
+                return {
+                  ...c,
+                  startFrame: nextStart,
+                  durationFrames: nextDur,
+                  sourceInFrame: nextSourceIn,
+                  sourceDurationFrames,
+                  playbackRate: nextRate,
+                };
+              }),
+            }
+          : t
+      ),
+    });
+
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  /**
+   * Changes an audio clip's playback speed multiplier (0.25x .. 4.0x) and adjusts
+   * its timeline duration proportionally so the same audio segment plays faster/slower.
+   */
+  setAudioClipPlaybackRate(
+    trackId: string,
+    clipId: string,
+    playbackRate: number,
+    recordHistory = true
+  ) {
+    const nextRate = Math.max(
+      0.25,
+      Math.min(4, Math.round(playbackRate * 100) / 100)
+    );
+    const apply = (project: BoardProject) => ({
+      ...project,
+      audioTracks: project.audioTracks.map((t) =>
+        t.id === trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) => {
+                if (c.id !== clipId) return c;
+                const prevRate = c.playbackRate ?? 1;
+                if (Math.abs(prevRate - nextRate) < 0.001) return c;
+                const sourceSpan = c.durationFrames * prevRate;
+                const nextDur = Math.max(4, Math.round(sourceSpan / nextRate));
+                const sourceDurationFrames = Math.max(
+                  c.sourceDurationFrames ??
+                    Math.round(c.sourceInFrame + sourceSpan),
+                  Math.round(c.sourceInFrame + sourceSpan)
+                );
+                return {
+                  ...c,
+                  durationFrames: nextDur,
+                  playbackRate: nextRate,
+                  sourceDurationFrames,
+                };
+              }),
+            }
+          : t
+      ),
+    });
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  setAudioClipGain(
+    trackId: string,
+    clipId: string,
+    gain: number,
+    recordHistory = true
+  ) {
+    const clamped = Math.max(0, Math.min(2, Math.round(gain * 100) / 100));
+    const apply = (project: BoardProject) => ({
+      ...project,
+      audioTracks: project.audioTracks.map((t) =>
+        t.id === trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.id === clipId ? { ...c, gain: clamped } : c
+              ),
+            }
+          : t
+      ),
+    });
+    if (recordHistory) {
+      commitProject(apply);
+    } else {
+      setState((prev) => ({ ...prev, project: apply(prev.project) }));
+    }
+  },
+
+  resetAudioClipTrimAndSpeed(trackId: string, clipId: string) {
     commitProject((project) => ({
       ...project,
       audioTracks: project.audioTracks.map((t) =>
-        t.id === trackId ? { ...t, clips: [...t.clips, clip] } : t
+        t.id === trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) => {
+                if (c.id !== clipId) return c;
+                const prevRate = c.playbackRate ?? 1;
+                const fullSource = Math.max(
+                  4,
+                  Math.round(
+                    c.sourceDurationFrames ??
+                      c.sourceInFrame + c.durationFrames * prevRate
+                  )
+                );
+                return {
+                  ...c,
+                  sourceInFrame: 0,
+                  durationFrames: fullSource,
+                  sourceDurationFrames: fullSource,
+                  playbackRate: 1,
+                };
+              }),
+            }
+          : t
       ),
     }));
   },
 
-  moveAudioClip(trackId: string, clipId: string, startFrame: number) {
-    const clamped = Math.max(0, Math.round(startFrame));
-    setState((prev) => ({
-      ...prev,
-      project: {
-        ...prev.project,
-        audioTracks: prev.project.audioTracks.map((t) =>
-          t.id === trackId
-            ? {
-                ...t,
-                clips: t.clips.map((c) =>
-                  c.id === clipId ? { ...c, startFrame: clamped } : c
-                ),
-              }
-            : t
-        ),
-      },
-    }));
-  },
-
   duplicateAudioClip(trackId: string, clipId: string) {
+    let createdId: string | null = null;
     commitProject((project) => ({
       ...project,
       audioTracks: project.audioTracks.map((t) => {
         if (t.id !== trackId) return t;
         const src = t.clips.find((c) => c.id === clipId);
         if (!src) return t;
+        createdId = createId("aclip");
         const dup: AudioClip = {
           ...src,
-          id: createId("aclip"),
+          id: createdId,
           startFrame: src.startFrame + src.durationFrames,
         };
         return { ...t, clips: [...t.clips, dup] };
       }),
     }));
+    if (createdId) {
+      boardActions.selectAudioClip(trackId, createdId);
+    }
   },
 
   splitAudioClipAtPlayhead(trackId: string, clipId: string) {
     const pf = state.playheadFrame;
+    let rightId: string | null = null;
     commitProject((project) => ({
       ...project,
       audioTracks: project.audioTracks.map((t) => {
@@ -2475,37 +2842,51 @@ export const boardActions = {
         const src = t.clips[idx];
         const offset = pf - src.startFrame;
         if (offset < 4 || src.durationFrames - offset < 4) return t;
+        const rate = src.playbackRate ?? 1;
+        const hasFullPeaks =
+          typeof src.sourceDurationFrames === "number" &&
+          src.sourceDurationFrames > 0;
         const ratio = offset / src.durationFrames;
         const peakSplit = Math.max(1, Math.round(src.peaks.length * ratio));
         const left: AudioClip = {
           ...src,
           durationFrames: offset,
-          peaks: src.peaks.slice(0, peakSplit),
+          peaks: hasFullPeaks ? src.peaks : src.peaks.slice(0, peakSplit),
         };
+        rightId = createId("aclip");
         const right: AudioClip = {
           ...src,
-          id: createId("aclip"),
+          id: rightId,
           startFrame: pf,
           durationFrames: src.durationFrames - offset,
-          sourceInFrame: src.sourceInFrame + offset,
-          peaks: src.peaks.slice(peakSplit),
+          sourceInFrame: Math.round(src.sourceInFrame + offset * rate),
+          peaks: hasFullPeaks ? src.peaks : src.peaks.slice(peakSplit),
         };
         const nextClips = [...t.clips];
         nextClips.splice(idx, 1, left, right);
         return { ...t, clips: nextClips };
       }),
     }));
+    if (rightId) {
+      boardActions.selectAudioClip(trackId, rightId);
+    }
   },
 
   deleteAudioClip(trackId: string, clipId: string) {
-    commitProject((project) => ({
-      ...project,
-      audioTracks: project.audioTracks.map((t) =>
-        t.id === trackId
-          ? { ...t, clips: t.clips.filter((c) => c.id !== clipId) }
-          : t
-      ),
-    }));
+    const clearSelection =
+      state.selectedAudioClip?.trackId === trackId &&
+      state.selectedAudioClip?.clipId === clipId;
+    commitProject(
+      (project) => ({
+        ...project,
+        audioTracks: project.audioTracks.map((t) =>
+          t.id === trackId
+            ? { ...t, clips: t.clips.filter((c) => c.id !== clipId) }
+            : t
+        ),
+      }),
+      clearSelection ? { selectedAudioClip: null } : undefined
+    );
   },
 
   // ---- Timeline Markers ----

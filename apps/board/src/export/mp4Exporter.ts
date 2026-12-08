@@ -137,8 +137,13 @@ async function mixTimelineAudio(
           audioBuf = await offlineCtx.decodeAudioData(arrBuf);
           decodedCache.set(clip.objectUrl, audioBuf);
         }
+        const clipRate = Math.max(
+          0.25,
+          Math.min(4, Number(clip.playbackRate) || 1)
+        );
         const source = offlineCtx.createBufferSource();
         source.buffer = audioBuf;
+        source.playbackRate.value = clipRate;
         const gainNode = offlineCtx.createGain();
         gainNode.gain.value = Math.max(0, track.volume * clip.gain);
         source.connect(gainNode);
@@ -146,9 +151,18 @@ async function mixTimelineAudio(
 
         const startSec = Math.max(0, clip.startFrame / project.fps);
         const offsetSec = Math.max(0, clip.sourceInFrame / project.fps);
-        const clipDurSec = Math.max(0.02, clip.durationFrames / project.fps);
-        source.start(startSec, offsetSec, clipDurSec);
-        scheduledAny = true;
+        const sourceDurSec = Math.max(
+          0.02,
+          (clip.durationFrames * clipRate) / project.fps
+        );
+        if (offsetSec < audioBuf.duration - 0.005) {
+          source.start(
+            startSec,
+            offsetSec,
+            Math.min(sourceDurSec, audioBuf.duration - offsetSec)
+          );
+          scheduledAny = true;
+        }
       } catch {
         // skip unreadable audio clip gracefully
       }

@@ -445,6 +445,7 @@ async function buildProjectFolderFiles(
             clipId: clip.id,
             gain: clip.gain,
             startFrame: clip.startFrame,
+            playbackRate: clip.playbackRate ?? 1,
           },
         },
       });

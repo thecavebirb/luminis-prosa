@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Brush,
   Eraser,
@@ -37,6 +38,7 @@ export function ToolRail() {
   const activeTool = useBoardStore((s) => s.brush.tool);
   const brushColor = useBoardStore((s) => s.brush.color);
   const onionEnabled = useBoardStore((s) => s.onionSkin.enabled);
+  const onionMode = useBoardStore((s) => s.onionSkin.mode);
   const canUndo = useBoardStore((s) => s.past.length > 0);
   const canRedo = useBoardStore((s) => s.future.length > 0);
 
@@ -52,18 +54,36 @@ export function ToolRail() {
   const railRef = useRef<HTMLElement | null>(null);
   const onionBtnRef = useRef<HTMLButtonElement | null>(null);
   const colorBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onionPopoverRef = useRef<HTMLDivElement | null>(null);
+  const colorPopoverRef = useRef<HTMLDivElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (railRef.current && !railRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        railRef.current?.contains(target) ||
+        onionPopoverRef.current?.contains(target) ||
+        colorPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOnionPopoverPos(null);
+      setColorPopoverPos(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
         setOnionPopoverPos(null);
         setColorPopoverPos(null);
       }
     };
     window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const clearHoldTimer = () => {
@@ -73,19 +93,67 @@ export function ToolRail() {
     }
   };
 
-  const computeSidePos = (el: HTMLElement | null, estimatedHeight: number) => {
-    if (!el) return { left: 52, top: 120 };
+  const computeSidePos = (
+    el: HTMLElement | null,
+    estimatedHeight: number,
+    estimatedWidth = 260
+  ) => {
+    if (!el) return { left: 52, top: 74 };
     const rect = el.getBoundingClientRect();
-    const top = Math.max(
-      74,
-      Math.min(rect.top, window.innerHeight - estimatedHeight - 12)
-    );
-    return { left: rect.right + 8, top };
+    const maxTop = Math.max(12, window.innerHeight - estimatedHeight - 12);
+    const top = Math.max(12, Math.min(rect.top, maxTop));
+    const maxLeft = Math.max(12, window.innerWidth - estimatedWidth - 12);
+    const left = Math.max(12, Math.min(rect.right + 8, maxLeft));
+    return { left, top };
   };
+
+  // Clamp portaled Onion Skin popover precisely against viewport edges using its actual height
+  useLayoutEffect(() => {
+    if (!onionPopoverPos) return;
+    const clamp = () => {
+      const pop = onionPopoverRef.current;
+      const anchor = onionBtnRef.current;
+      if (!pop || !anchor) return;
+      const popRect = pop.getBoundingClientRect();
+      const next = computeSidePos(anchor, popRect.height, popRect.width);
+      setOnionPopoverPos((prev) =>
+        prev &&
+        Math.abs(prev.top - next.top) < 1 &&
+        Math.abs(prev.left - next.left) < 1
+          ? prev
+          : next
+      );
+    };
+    clamp();
+    window.addEventListener("resize", clamp);
+    return () => window.removeEventListener("resize", clamp);
+  }, [Boolean(onionPopoverPos), onionMode]);
+
+  // Clamp portaled Color Wheel popover precisely against viewport edges
+  useLayoutEffect(() => {
+    if (!colorPopoverPos) return;
+    const clamp = () => {
+      const pop = colorPopoverRef.current;
+      const anchor = colorBtnRef.current;
+      if (!pop || !anchor) return;
+      const popRect = pop.getBoundingClientRect();
+      const next = computeSidePos(anchor, popRect.height, popRect.width);
+      setColorPopoverPos((prev) =>
+        prev &&
+        Math.abs(prev.top - next.top) < 1 &&
+        Math.abs(prev.left - next.left) < 1
+          ? prev
+          : next
+      );
+    };
+    clamp();
+    window.addEventListener("resize", clamp);
+    return () => window.removeEventListener("resize", clamp);
+  }, [Boolean(colorPopoverPos)]);
 
   const openOnionPopover = () => {
     setColorPopoverPos(null);
-    setOnionPopoverPos(computeSidePos(onionBtnRef.current, 320));
+    setOnionPopoverPos(computeSidePos(onionBtnRef.current, 400, 260));
   };
 
   const handleOnionPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -168,17 +236,20 @@ export function ToolRail() {
             );
           }}
         />
-        {colorPopoverPos && (
-          <div
-            className="floating-popover color-popover rail-fixed-popover"
-            style={{ left: colorPopoverPos.left, top: colorPopoverPos.top }}
-          >
-            <ColorWheel
-              color={brushColor}
-              onChange={(hex) => boardActions.setBrushColor(hex)}
-            />
-          </div>
-        )}
+        {colorPopoverPos &&
+          createPortal(
+            <div
+              ref={colorPopoverRef}
+              className="floating-popover color-popover rail-fixed-popover"
+              style={{ left: colorPopoverPos.left, top: colorPopoverPos.top }}
+            >
+              <ColorWheel
+                color={brushColor}
+                onChange={(hex) => boardActions.setBrushColor(hex)}
+              />
+            </div>,
+            document.body
+          )}
       </div>
 
       <div className="rail-divider" />
@@ -197,8 +268,9 @@ export function ToolRail() {
             onContextMenu={(e) => {
               e.preventDefault();
               clearHoldTimer();
+              setColorPopoverPos(null);
               setOnionPopoverPos((prev) =>
-                prev ? null : computeSidePos(onionBtnRef.current, 320)
+                prev ? null : computeSidePos(onionBtnRef.current, 400, 260)
               );
             }}
           >
@@ -206,14 +278,17 @@ export function ToolRail() {
             <span className="hold-corner-dot" />
           </button>
 
-          {onionPopoverPos && (
-            <div
-              className="rail-fixed-popover"
-              style={{ left: onionPopoverPos.left, top: onionPopoverPos.top }}
-            >
-              <OnionSkinPopover onClose={() => setOnionPopoverPos(null)} />
-            </div>
-          )}
+          {onionPopoverPos &&
+            createPortal(
+              <div
+                ref={onionPopoverRef}
+                className="rail-fixed-popover"
+                style={{ left: onionPopoverPos.left, top: onionPopoverPos.top }}
+              >
+                <OnionSkinPopover onClose={() => setOnionPopoverPos(null)} />
+              </div>,
+              document.body
+            )}
         </div>
       </div>
 
