@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <!-- Exact warm parchment radial glow sampled from Luminis Prosa (assets/app-icon.png) -->
+    <radialGradient id="parchmentBg" cx="50%" cy="46%" r="62%" fx="50%" fy="44%">
+      <stop offset="0%" stop-color="#FDF8EE" />
+      <stop offset="56%" stop-color="#FBF4E7" />
+      <stop offset="86%" stop-color="#F6EFDF" />
+      <stop offset="100%" stop-color="#F2EAD8" />
+    </radialGradient>
+
+    <!-- Whisper-soft paper highlight inside the sketched storyboard frame -->
+    <linearGradient id="panelInterior" x1="196" y1="305" x2="828" y2="715" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFEFA" stop-opacity="0.74" />
+      <stop offset="100%" stop-color="#F6EEDC" stop-opacity="0.32" />
+    </linearGradient>
+
+    <!-- Grounded soft taupe shadow beneath the sketched frame (matches Prosa's grounded shadow) -->
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#AD9D81" stop-opacity="0.40" />
+      <stop offset="50%" stop-color="#C5B69B" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#D8CCB6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Prosa deep forest-teal graphite gradient -->
+    <linearGradient id="strokeTealH" x1="148" y1="312" x2="878" y2="716" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2B5B55" />
+      <stop offset="48%" stop-color="#1E4641" />
+      <stop offset="100%" stop-color="#153430" />
+    </linearGradient>
+
+    <linearGradient id="strokeTealV" x1="198" y1="264" x2="826" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#285650" />
+      <stop offset="54%" stop-color="#1D443F" />
+      <stop offset="100%" stop-color="#14322E" />
+    </linearGradient>
+
+    <!-- Subtle lighter graphite sheen (echoes Prosa's #527672 spine highlight) -->
+    <linearGradient id="strokeTealLight" x1="180" y1="296" x2="844" y2="714" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#567D78" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#2C5A54" stop-opacity="0.18" />
+    </linearGradient>
+
+    <!-- Organic pencil-tooth paper grain edge -->
+    <filter id="graphiteEdge" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="3" seed="11" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    <!-- Lighter dry-pencil texture for secondary sketchy over-strokes -->
+    <filter id="graphiteSketch" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.085" numOctaves="3" seed="27" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+
+  <!-- Full-bleed warm parchment (exact Prosa squircle alpha mask applied in post-step) -->
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#parchmentBg)" />
+
+  <!-- Soft grounded shadow beneath the frame -->
+  <ellipse cx="512" cy="804" rx="345" ry="26" fill="url(#floorShadow)" />
+
+  <!-- ========================================================================
+       MESSY PENCIL-SKETCHED STORYBOARD RECTANGLE (Centered Hero, No Pencil)
+       ======================================================================== -->
+  <g id="sketchy-rectangle">
+    <!-- Subtle brighter paper interior inside the drawn panel -->
+    <path
+      d="M 212 318 C 414 311, 616 312, 814 318 C 819 448, 817 576, 812 700 C 612 706, 412 706, 210 698 C 206 574, 207 446, 212 318 Z"
+      fill="url(#panelInterior)"
+    />
+
+    <!-- Secondary loose sketchy pencil construction wisps (gives authentic multi-pass hand-sketched feel) -->
+    <g filter="url(#graphiteSketch)" opacity="0.44">
+      <path
+        d="M 156 312 C 364 300, 622 304, 868 309"
+        stroke="#27554F"
+        stroke-width="10"
+        stroke-linecap="round"
+      />
+      <path
+        d="M 174 712 C 396 704, 646 708, 862 700"
+        stroke="#1C423D"
+        stroke-width="9.5"
+        stroke-linecap="round"
+      />
+      <path
+        d="M 204 266 C 197 416, 200 586, 214 750"
+        stroke="#27554F"
+        stroke-width="9"
+        stroke-linecap="round"
+      />
+      <path
+        d="M 822 272 C 829 424, 825 586, 812 746"
+        stroke="#1B403B"
+        stroke-width="9.5"
+        stroke-linecap="round"
+      />
+    </g>
+
+    <!-- Primary bold hand-drawn pencil strokes with expressive tapered tips & uneven crossed corners -->
+    <g filter="url(#graphiteEdge)">
+      <!-- Top horizontal pencil stroke (bold ~30px body tapering slightly at hand-drawn overshoots) -->
+      <path
+        d="M 150 310
+           C 354 297, 624 297, 868 306
+           C 881 307, 882 325, 867 328
+           C 626 338, 358 338, 154 331
+           C 138 330, 138 311, 150 310 Z"
+        fill="url(#strokeTealH)"
+      />
+      <path
+        d="M 184 313 C 378 304, 624 304, 840 312"
+        stroke="url(#strokeTealLight)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+      />
+
+      <!-- Bottom horizontal pencil stroke -->
+      <path
+        d="M 160 688
+           C 374 680, 628 682, 874 691
+           C 887 692, 887 711, 872 713
+           C 626 722, 372 722, 162 711
+           C 146 710, 146 689, 160 688 Z"
+        fill="url(#strokeTealH)"
+      />
+      <path
+        d="M 192 693 C 386 687, 628 689, 846 696"
+        stroke="url(#strokeTealLight)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+      />
+
+      <!-- Left vertical pencil stroke -->
+      <path
+        d="M 196 262
+           C 198 247, 220 247, 223 263
+           C 229 416, 229 586, 222 752
+           C 221 767, 198 767, 196 751
+           C 188 586, 188 416, 196 262 Z"
+        fill="url(#strokeTealV)"
+      />
+      <path
+        d="M 204 292 C 199 432, 199 580, 204 726"
+        stroke="url(#strokeTealLight)"
+        stroke-width="4.2"
+        stroke-linecap="round"
+      />
+
+      <!-- Right vertical pencil stroke (asymmetric overshoots for organic hand-drawn feel) -->
+      <path
+        d="M 800 270
+           C 802 254, 825 254, 828 270
+           C 835 420, 835 586, 826 758
+           C 825 773, 802 773, 800 757
+           C 795 586, 794 420, 800 270 Z"
+        fill="url(#strokeTealV)"
+      />
+      <path
+        d="M 809 298 C 807 436, 808 582, 809 730"
+        stroke="url(#strokeTealLight)"
+        stroke-width="4.2"
+        stroke-linecap="round"
+      />
+    </g>
+  </g>
+</svg>

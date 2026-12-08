@@ -1,0 +1,167 @@
+name: Release Luminis Prosa
+
+on:
+  push:
+    tags:
+      - "prosa-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (e.g. prosa-v0.2.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-prosa:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/prosa/src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Configure Prosa updater signing
+        id: updater
+        shell: bash
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$TAURI_UPDATER_PUBKEY" ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            node -e '
+              const fs = require("fs");
+              const repo = process.env.GITHUB_REPOSITORY;
+              const cfg = {
+                bundle: { createUpdaterArtifacts: true },
+                plugins: {
+                  updater: {
+                    pubkey: process.env.TAURI_UPDATER_PUBKEY,
+                    endpoints: [
+                      `https://raw.githubusercontent.com/${repo}/updater-manifests/latest-prosa.json`
+                    ]
+                  }
+                }
+              };
+              fs.writeFileSync("apps/prosa/src-tauri/tauri.updater.conf.json", JSON.stringify(cfg, null, 2));
+            '
+            echo "extra_args=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "extra_args=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and upload Luminis Prosa release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/prosa
+          tagName: ${{ steps.tag.outputs.name }}
+          releaseName: "Luminis Prosa ${{ steps.tag.outputs.name }}"
+          releaseBody: "Installers and signed auto-updater bundles for **Luminis Prosa** (Windows, macOS, Linux)."
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: true
+          args: ${{ matrix.args }} ${{ steps.updater.outputs.extra_args }}
+
+  publish-prosa:
+    needs: build-prosa
+    runs-on: ubuntu-latest
+    concurrency:
+      group: updater-manifests-branch
+      cancel-in-progress: false
+    steps:
+      - name: Publish GitHub Release and update latest-prosa.json manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          HAS_MANIFEST=0
+          if gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p "latest.json" -O latest-prosa.json; then
+            HAS_MANIFEST=1
+            gh release upload "$RELEASE_TAG" latest-prosa.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "No Prosa latest.json present (unsigned build)"
+          fi
+
+          # Publish release before updating the live manifest so asset URLs are publicly reachable
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+          if [ "$HAS_MANIFEST" = "1" ]; then
+            mkdir -p manifest-repo
+            cd manifest-repo
+            git init
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+            if git ls-remote --exit-code --heads origin updater-manifests >/dev/null 2>&1; then
+              git fetch origin updater-manifests --depth=1
+              git checkout -B updater-manifests FETCH_HEAD
+            else
+              git checkout --orphan updater-manifests
+            fi
+
+            cp ../latest-prosa.json ./latest-prosa.json
+            git add latest-prosa.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update Prosa updater manifest (${RELEASE_TAG})"
+              git push origin updater-manifests
+            else
+              echo "latest-prosa.json unchanged"
+            fi
+          fi

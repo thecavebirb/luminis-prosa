@@ -1,0 +1,885 @@
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { applyThemeToDocument } from "@luminis/ui-tokens/themes";
+import { FileText, Layers, Palette, Video } from "lucide-react";
+import { StageCanvas, evaluatePanelCamera, findExactKeyframe } from "./canvas";
+import { translateStroke } from "./canvas/vectorEngine";
+import {
+  BoardExportModal,
+  BoardSettingsModal,
+  BoardWelcomeView,
+  CameraInspector,
+  ColorWheel,
+  LayerPanel,
+  PanelInspector,
+  ToolRail,
+  TopToolbar,
+  UpdateBanner,
+  WallView,
+  type ExportTab,
+  type SettingsTab,
+} from "./components";
+import { useAppUpdater } from "./hooks/useAppUpdater";
+import type { ImageExportScope } from "./export";
+import { usePlaybackEngine } from "./playback";
+import { pickImageForCanvas } from "./project/imageImport";
+import {
+  clearActiveProjectHandles,
+  openProjectFile,
+  openProjectFromFolder,
+  saveProjectFile,
+  saveProjectToFolder,
+} from "./project/otioProjectIO";
+import {
+  boardActions,
+  flattenPanels,
+  getTotalFrames,
+  useBoardStore,
+} from "./store/useBoardStore";
+import { TimelinePanel } from "./timeline";
+import type { CanvasTool } from "./types/board";
+
+type InspectorTab = "layers" | "color" | "camera" | "notes";
+
+export function App() {
+  const brushColor = useBoardStore((s) => s.brush.color);
+  const theme = useBoardStore((s) => s.theme);
+  const layout = useBoardStore((s) => s.layout);
+  const workspaceView = useBoardStore((s) => s.workspaceView);
+  const showWelcome = useBoardStore((s) => s.showWelcome);
+  const toast = useBoardStore((s) => s.toast);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("layers");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const [exportReq, setExportReq] = useState<{
+    tab: ExportTab;
+    imageScope?: ImageExportScope;
+  } | null>(null);
+
+  const updater = useAppUpdater({
+    appId: "board",
+    appName: "Luminis Board",
+    fallbackVersion: "0.1.0",
+  });
+
+  const handleCheckUpdates = () => {
+    setExportReq(null);
+    setSettingsTab("updates");
+    void updater.checkNow({ silent: false, showBanner: false });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => boardActions.notify(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const handleSaveProject = async (saveAs = false) => {
+    try {
+      boardActions.notify("Saving .lboard project...");
+      const res = await saveProjectFile(
+        boardActions.getState().project,
+        saveAs
+      );
+      if (res.saved) {
+        boardActions.recordSavedProject(res.filename);
+        const sizeLabel =
+          res.byteSize >= 1024 * 1024
+            ? `${(res.byteSize / (1024 * 1024)).toFixed(2)} MB`
+            : `${Math.max(1, Math.round(res.byteSize / 1024))} KB`;
+        boardActions.notify(
+          `Saved ${res.filename} (${sizeLabel} · SVG + OTIO)`
+        );
+      } else {
+        boardActions.notify(null);
+      }
+    } catch (err) {
+      boardActions.notify(
+        err instanceof Error ? err.message : "Failed to save .lboard project."
+      );
+    }
+  };
+
+  const handleSaveUnpackedFolder = async () => {
+    try {
+      boardActions.notify("Writing unpacked OTIO project folder...");
+      const res = await saveProjectToFolder(
+        boardActions.getState().project,
+        true
+      );
+      if (res.saved) {
+        boardActions.recordSavedProject(res.folderName);
+        boardActions.notify(
+          `Unpacked to ${res.folderName}/ (${res.fileCount} files)`
+        );
+      } else {
+        boardActions.notify(null);
+      }
+    } catch (err) {
+      boardActions.notify(
+        err instanceof Error ? err.message : "Failed to save unpacked folder."
+      );
+    }
+  };
+
+  const handleOpenProjectFile = async () => {
+    try {
+      const res = await openProjectFile();
+      if (res.opened && res.project) {
+        boardActions.loadProject(res.project, res.filename ?? null);
+        boardActions.notify(`Opened ${res.filename ?? res.project.title}`);
+      }
+    } catch (err) {
+      boardActions.notify(
+        err instanceof Error ? err.message : "Failed to open .lboard file."
+      );
+    }
+  };
+
+  const handleOpenProjectFolder = async () => {
+    try {
+      const res = await openProjectFromFolder();
+      if (res.opened && res.project) {
+        boardActions.loadProject(res.project, res.folderName ?? null);
+        boardActions.notify(`Opened ${res.folderName ?? res.project.title}`);
+      }
+    } catch (err) {
+      boardActions.notify(
+        err instanceof Error ? err.message : "Failed to open project folder."
+      );
+    }
+  };
+
+  const handleInsertImage = async () => {
+    try {
+      const meta = await pickImageForCanvas();
+      if (meta) {
+        boardActions.insertImageStroke(meta);
+        boardActions.notify(`Inserted ${meta.name ?? "image"}`);
+      }
+    } catch (err) {
+      boardActions.notify(
+        err instanceof Error ? err.message : "Failed to insert image."
+      );
+    }
+  };
+
+  const openPanelExport = (panelId: string) => {
+    boardActions.selectPanel(panelId, true);
+    setSettingsTab(null);
+    setExportReq({ tab: "images", imageScope: "active" });
+  };
+
+  // Sync Luminis theme attributes (data-palette, data-color-scheme, data-theme) identically to Prosa
+  useEffect(() => {
+    const apply = () => applyThemeToDocument(theme, "dark");
+    apply();
+    const mq =
+      typeof window !== "undefined"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    if (!mq) return;
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
+
+  const springToolRef = useRef<{
+    key: string;
+    prevTool: CanvasTool;
+    pressedAt: number;
+  } | null>(null);
+  const spaceStateRef = useRef<{ active: boolean; panned: boolean }>({
+    active: false,
+    panned: false,
+  });
+  const kHeldRef = useRef(false);
+
+  usePlaybackEngine();
+
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return (
+        !!el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable)
+      );
+    };
+
+    const toggleCameraKeyframeAtPlayhead = () => {
+      const s = boardActions.getState();
+      const flat = flattenPanels(s.project);
+      const entry = flat.find((f) => f.panel.id === s.activePanelId);
+      if (!entry) return;
+      const localFrame = Math.max(
+        0,
+        Math.min(
+          entry.panel.durationFrames - 1,
+          s.playheadFrame - entry.startFrame
+        )
+      );
+      const existing = findExactKeyframe(entry.panel, localFrame);
+      if (existing) {
+        boardActions.deleteCameraKeyframe(entry.panel.id, existing.id);
+      } else {
+        const pose = evaluatePanelCamera(entry.panel, localFrame);
+        boardActions.upsertCameraKeyframe(
+          entry.panel.id,
+          localFrame,
+          pose,
+          "linear",
+          true
+        );
+      }
+    };
+
+    const onPointerDownGlobal = () => {
+      if (spaceStateRef.current.active) {
+        spaceStateRef.current.panned = true;
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (e.key === "?" && !mod) {
+        e.preventDefault();
+        setSettingsTab((curr) => (curr === "shortcuts" ? null : "shortcuts"));
+        return;
+      }
+
+      if (mod) {
+        if (key === ",") {
+          e.preventDefault();
+          setExportReq(null);
+          setSettingsTab((curr) => (curr ? null : "appearance"));
+          return;
+        }
+        if (key === "s") {
+          e.preventDefault();
+          if (!boardActions.getState().showWelcome) {
+            void handleSaveProject(e.shiftKey);
+          }
+          return;
+        }
+        if (key === "o") {
+          e.preventDefault();
+          void handleOpenProjectFile();
+          return;
+        }
+        if (key === "i" && e.shiftKey) {
+          e.preventDefault();
+          if (!boardActions.getState().showWelcome) {
+            void handleInsertImage();
+          }
+          return;
+        }
+        if (key === "e") {
+          e.preventDefault();
+          if (!boardActions.getState().showWelcome) {
+            setSettingsTab(null);
+            setExportReq((curr) => (curr ? null : { tab: "pdf" }));
+          }
+          return;
+        }
+        if (key === "z" && !e.shiftKey) {
+          e.preventDefault();
+          boardActions.undo();
+          return;
+        }
+        if ((key === "z" && e.shiftKey) || key === "y") {
+          e.preventDefault();
+          boardActions.redo();
+          return;
+        }
+        if (key === "a") {
+          e.preventDefault();
+          boardActions.selectAllStrokesOnActiveLayer();
+          return;
+        }
+        if (key === "c") {
+          e.preventDefault();
+          boardActions.copySelectedStrokes();
+          return;
+        }
+        if (key === "x") {
+          e.preventDefault();
+          boardActions.cutSelectedStrokes();
+          return;
+        }
+        if (key === "v") {
+          e.preventDefault();
+          boardActions.pasteStrokes(0);
+          return;
+        }
+        if (key === "d") {
+          e.preventDefault();
+          boardActions.duplicateSelectedStrokes();
+          return;
+        }
+        if (key === "b") {
+          e.preventDefault();
+          boardActions.splitPanelAtPlayhead();
+          return;
+        }
+        if (key === "0") {
+          e.preventDefault();
+          boardActions.triggerViewport("fit");
+          return;
+        }
+        if (key === "1") {
+          e.preventDefault();
+          boardActions.triggerViewport("100");
+          return;
+        }
+        if (key === "=" || key === "+") {
+          e.preventDefault();
+          boardActions.triggerViewport("zoomIn");
+          return;
+        }
+        if (key === "-") {
+          e.preventDefault();
+          boardActions.triggerViewport("zoomOut");
+          return;
+        }
+        return;
+      }
+
+      if (boardActions.getState().showWelcome) {
+        if (key === "escape" && settingsTab) {
+          setSettingsTab(null);
+        }
+        return;
+      }
+
+      const s = boardActions.getState();
+
+      // ---- Spacebar: Hold + Drag = Pan, Quick Tap = Play/Pause ----
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat && !spaceStateRef.current.active) {
+          spaceStateRef.current = { active: true, panned: false };
+          boardActions.setSpacePanActive(true);
+        }
+        return;
+      }
+
+      // ---- Modular Workspace Panel Toggles ----
+      if (key === "tab" && e.shiftKey) {
+        e.preventDefault();
+        boardActions.toggleFocusMode();
+        return;
+      }
+      if (key === "tab") {
+        e.preventDefault();
+        boardActions.toggleCameraViewMode();
+        return;
+      }
+      if (e.shiftKey && key === "w") {
+        e.preventDefault();
+        boardActions.toggleWorkspaceView();
+        return;
+      }
+      if (e.shiftKey && key === "t") {
+        e.preventDefault();
+        boardActions.togglePanelVisibility("showTimeline");
+        return;
+      }
+      if (e.shiftKey && key === "i") {
+        e.preventDefault();
+        boardActions.togglePanelVisibility("showInspector");
+        return;
+      }
+      if (e.shiftKey && key === "l") {
+        e.preventDefault();
+        boardActions.togglePanelVisibility("showToolRail");
+        return;
+      }
+
+      // ---- F6 or Shift+K: Toggle Camera Keyframe ----
+      if (key === "f6" || (key === "k" && e.shiftKey)) {
+        e.preventDefault();
+        toggleCameraKeyframeAtPlayhead();
+        return;
+      }
+
+      if (e.shiftKey && e.code === "Digit0") {
+        e.preventDefault();
+        boardActions.triggerViewport("resetView");
+        return;
+      }
+
+      if (e.shiftKey && key === "g") {
+        e.preventDefault();
+        boardActions.toggleGuide("ruleOfThirds");
+        return;
+      }
+
+      if (!e.shiftKey && !e.altKey && /^Digit[0-9]$/.test(e.code)) {
+        const digit = Number(e.code.replace("Digit", ""));
+        const opacity = digit === 0 ? 1 : digit / 10;
+        boardActions.setBrushOpacity(opacity, true);
+        return;
+      }
+
+      if (
+        s.brush.tool === "select" &&
+        s.selectedStrokeIds.length > 0 &&
+        ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 16 : 2;
+        const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+        const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+        boardActions.transformSelectedStrokes(
+          (st) => translateStroke(st, dx, dy),
+          true
+        );
+        return;
+      }
+
+      if ((key === "e" || key === "v") && !e.repeat) {
+        const targetTool: CanvasTool = key === "e" ? "eraser" : "select";
+        if (s.brush.tool !== targetTool) {
+          springToolRef.current = {
+            key,
+            prevTool: s.brush.tool,
+            pressedAt: performance.now(),
+          };
+          boardActions.setTool(targetTool);
+        }
+        return;
+      }
+
+      if (key === "k") {
+        kHeldRef.current = true;
+        boardActions.shuttlePause();
+        return;
+      }
+      if (key === "j") {
+        if (kHeldRef.current) {
+          boardActions.setPlayheadFrame(s.playheadFrame - 1, true);
+        } else {
+          boardActions.shuttleReverse();
+        }
+        return;
+      }
+      if (key === "l") {
+        if (kHeldRef.current) {
+          boardActions.setPlayheadFrame(s.playheadFrame + 1, true);
+        } else {
+          boardActions.shuttleForward();
+        }
+        return;
+      }
+
+      switch (key) {
+        case "b":
+          boardActions.setTool("brush");
+          break;
+        case "u":
+          boardActions.setTool("shape");
+          break;
+        case "i":
+          boardActions.setTool("eyedropper");
+          break;
+        case "c":
+          boardActions.setTool("camera");
+          break;
+        case "h":
+          boardActions.setTool("hand");
+          break;
+        case "r":
+          boardActions.setTool("rotate");
+          break;
+        case "f":
+          boardActions.triggerViewport("flipH");
+          break;
+        case "delete":
+        case "backspace":
+          if (s.selectedStrokeIds.length > 0) {
+            e.preventDefault();
+            boardActions.deleteSelectedStrokes();
+          }
+          break;
+        case "escape":
+          if (exportReq) {
+            return;
+          } else if (settingsTab) {
+            setSettingsTab(null);
+          } else {
+            boardActions.clearSelection();
+          }
+          break;
+        case "[":
+          boardActions.setBrushSize(
+            (s.brush.tool === "eraser" ? s.brush.eraserSize : s.brush.size) -
+              (e.shiftKey ? 10 : 2)
+          );
+          break;
+        case "]":
+          boardActions.setBrushSize(
+            (s.brush.tool === "eraser" ? s.brush.eraserSize : s.brush.size) +
+              (e.shiftKey ? 10 : 2)
+          );
+          break;
+        case "o":
+          boardActions.toggleOnionSkin();
+          break;
+        case "g":
+          boardActions.toggleGuide("safeFrames");
+          break;
+        case "m":
+          boardActions.addMarker(s.playheadFrame, `Beat f${s.playheadFrame}`);
+          break;
+        case ",":
+          boardActions.stepPanel(-1);
+          break;
+        case ".":
+          boardActions.stepPanel(1);
+          break;
+        case "arrowleft":
+          e.preventDefault();
+          boardActions.setPlayheadFrame(s.playheadFrame - 1, true);
+          break;
+        case "arrowright":
+          e.preventDefault();
+          boardActions.setPlayheadFrame(s.playheadFrame + 1, true);
+          break;
+        case "home":
+          boardActions.setPlayheadFrame(0, true);
+          break;
+        case "end":
+          boardActions.setPlayheadFrame(getTotalFrames(s.project) - 1, true);
+          break;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+
+      if (e.code === "Space" && spaceStateRef.current.active) {
+        const didPan = spaceStateRef.current.panned;
+        spaceStateRef.current = { active: false, panned: false };
+        boardActions.setSpacePanActive(false);
+        if (!didPan) {
+          boardActions.togglePlaying();
+        }
+        return;
+      }
+
+      if (key === "k") {
+        kHeldRef.current = false;
+      }
+
+      if (springToolRef.current && springToolRef.current.key === key) {
+        const heldMs = performance.now() - springToolRef.current.pressedAt;
+        const prevTool = springToolRef.current.prevTool;
+        springToolRef.current = null;
+        if (heldMs >= 220) {
+          boardActions.setTool(prevTool);
+        }
+      }
+    };
+
+    const onBlur = () => {
+      kHeldRef.current = false;
+      springToolRef.current = null;
+      if (spaceStateRef.current.active) {
+        spaceStateRef.current = { active: false, panned: false };
+        boardActions.setSpacePanActive(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", onPointerDownGlobal, true);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDownGlobal, true);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [settingsTab, exportReq]);
+
+  // ---- Resizable Splitters ----
+  const startResizeInspector = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const initialW = layout.inspectorWidth;
+    const onMove = (ev: PointerEvent) => {
+      const dx = startX - ev.clientX;
+      boardActions.updateLayout({ inspectorWidth: initialW + dx });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const startResizeTimeline = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const initialH = layout.timelineHeight;
+    const onMove = (ev: PointerEvent) => {
+      const dy = startY - ev.clientY;
+      boardActions.updateLayout({ timelineHeight: initialH + dy });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const railWidth = Math.round(46 * layout.uiScale);
+  const scaledInspectorWidth = Math.round(layout.inspectorWidth * layout.uiScale);
+  const scaledTimelineHeight = Math.round(layout.timelineHeight * layout.uiScale);
+
+  const isWallView = workspaceView === "wall";
+  const showTimelineRow = !isWallView && layout.showTimeline;
+
+  const shellStyle: CSSProperties = {
+    gridTemplateRows: showTimelineRow
+      ? `auto minmax(0, 1fr) 5px ${scaledTimelineHeight}px`
+      : `auto minmax(0, 1fr)`,
+    ["--ui-scale" as string]: String(layout.uiScale),
+  };
+
+  const workspaceColumns: string[] = [];
+  if (!isWallView && layout.showToolRail) workspaceColumns.push(`${railWidth}px`);
+  workspaceColumns.push("minmax(0, 1fr)");
+  if (layout.showInspector) {
+    workspaceColumns.push("5px", `${scaledInspectorWidth}px`);
+  }
+
+  if (showWelcome) {
+    return (
+      <div
+        className="board-shell is-welcome"
+        style={{ ["--ui-scale" as string]: String(layout.uiScale) }}
+      >
+        <BoardWelcomeView
+          onCreateProject={(spec) => {
+            clearActiveProjectHandles();
+            boardActions.createCustomProject(spec);
+          }}
+          onOpenSample={() => {
+            clearActiveProjectHandles();
+            boardActions.openSampleProject();
+          }}
+          onOpenFile={() => void handleOpenProjectFile()}
+          onOpenFolder={() => void handleOpenProjectFolder()}
+          onOpenSettings={() => setSettingsTab("appearance")}
+        />
+
+        {settingsTab && (
+          <BoardSettingsModal
+            initialTab={settingsTab}
+            updater={updater}
+            onClose={() => setSettingsTab(null)}
+          />
+        )}
+
+        <UpdateBanner
+          updater={updater}
+          onOpenDetails={() => {
+            setSettingsTab("updates");
+            updater.dismissBanner();
+          }}
+        />
+
+        {toast && (
+          <div role="status" aria-live="polite" className="board-toast">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="board-shell" style={shellStyle}>
+      <TopToolbar
+        onOpenSettings={(tab = "appearance") => {
+          setExportReq(null);
+          setSettingsTab(tab);
+        }}
+        onOpenExport={(tab = "pdf", imageScope) => {
+          setSettingsTab(null);
+          setExportReq({ tab, imageScope });
+        }}
+        onSaveProject={(saveAs) => void handleSaveProject(saveAs)}
+        onSaveUnpackedFolder={() => void handleSaveUnpackedFolder()}
+        onOpenProjectFile={() => void handleOpenProjectFile()}
+        onOpenProjectFolder={() => void handleOpenProjectFolder()}
+        onInsertImage={() => void handleInsertImage()}
+        onCheckUpdates={handleCheckUpdates}
+        updateAvailable={updater.status === "available"}
+      />
+
+      <div
+        className="board-workspace"
+        style={{ gridTemplateColumns: workspaceColumns.join(" ") }}
+      >
+        {!isWallView && layout.showToolRail && <ToolRail />}
+
+        {isWallView ? (
+          <WallView onExportPanel={openPanelExport} />
+        ) : (
+          <main className="board-stage">
+            <StageCanvas onExportPanel={openPanelExport} />
+          </main>
+        )}
+
+        {layout.showInspector && (
+          <>
+            <div
+              className="workspace-splitter-v"
+              title="Drag to resize Inspector · Double-click to reset"
+              onPointerDown={startResizeInspector}
+              onDoubleClick={() =>
+                boardActions.updateLayout({ inspectorWidth: 276 })
+              }
+            />
+            <aside className="board-inspector">
+              <div
+                className="inspector-tabs"
+                role="tablist"
+                style={
+                  {
+                    "--tab-idx":
+                      inspectorTab === "layers"
+                        ? 0
+                        : inspectorTab === "color"
+                          ? 1
+                          : inspectorTab === "camera"
+                            ? 2
+                            : 3,
+                  } as CSSProperties
+                }
+              >
+                <span className="inspector-tab-indicator" aria-hidden="true" />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === "layers"}
+                  className={`inspector-tab ${inspectorTab === "layers" ? "is-active" : ""}`}
+                  onClick={() => setInspectorTab("layers")}
+                  title="Layer Stack"
+                >
+                  <Layers size={13} />
+                  <span>Layers</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === "color"}
+                  className={`inspector-tab ${inspectorTab === "color" ? "is-active" : ""}`}
+                  onClick={() => setInspectorTab("color")}
+                  title="Color Wheel"
+                >
+                  <Palette size={13} />
+                  <span>Color</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === "camera"}
+                  className={`inspector-tab ${inspectorTab === "camera" ? "is-active" : ""}`}
+                  onClick={() => setInspectorTab("camera")}
+                  title="Panel Camera Keyframes"
+                >
+                  <Video size={13} />
+                  <span>Cam</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === "notes"}
+                  className={`inspector-tab ${inspectorTab === "notes" ? "is-active" : ""}`}
+                  onClick={() => setInspectorTab("notes")}
+                  title="Panel Notes & Scene"
+                >
+                  <FileText size={13} />
+                  <span>Notes</span>
+                </button>
+              </div>
+
+              <div className="inspector-body">
+                <div key={inspectorTab} className="inspector-tab-content">
+                  {inspectorTab === "layers" && <LayerPanel />}
+                  {inspectorTab === "color" && (
+                    <div className="inspector-section color-tab-section">
+                      <span className="section-heading">Color Wheel</span>
+                      <ColorWheel
+                        color={brushColor}
+                        onChange={(hex) => boardActions.setBrushColor(hex, true)}
+                        size={Math.min(230, Math.max(168, layout.inspectorWidth - 52))}
+                      />
+                    </div>
+                  )}
+                  {inspectorTab === "camera" && <CameraInspector />}
+                  {inspectorTab === "notes" && <PanelInspector />}
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+      </div>
+
+      {showTimelineRow && (
+        <>
+          <div
+            className="workspace-splitter-h"
+            title="Drag to resize Timeline · Double-click to reset"
+            onPointerDown={startResizeTimeline}
+            onDoubleClick={() =>
+              boardActions.updateLayout({ timelineHeight: 254 })
+            }
+          />
+          <TimelinePanel onExportPanel={openPanelExport} />
+        </>
+      )}
+
+      {settingsTab && (
+        <BoardSettingsModal
+          initialTab={settingsTab}
+          updater={updater}
+          onClose={() => setSettingsTab(null)}
+        />
+      )}
+
+      {exportReq && (
+        <BoardExportModal
+          initialTab={exportReq.tab}
+          initialImageScope={exportReq.imageScope}
+          onClose={() => setExportReq(null)}
+        />
+      )}
+
+      <UpdateBanner
+        updater={updater}
+        onOpenDetails={() => {
+          setExportReq(null);
+          setSettingsTab("updates");
+          updater.dismissBanner();
+        }}
+      />
+
+      {toast && (
+        <div role="status" aria-live="polite" className="board-toast">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,23 @@
+[package]
+name = "luminis-board"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+
+[lib]
+name = "luminis_board_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+luminis-board-core = { path = "../../../crates/luminis-board-core" }
+luminis-core = { path = "../../../crates/luminis-core" }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

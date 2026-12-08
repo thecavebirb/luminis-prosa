@@ -1,8 +1,13 @@
 [workspace]
-members = ["crates/luminis-core", "src-tauri"]
+members = [
+  "crates/luminis-core",
+  "crates/luminis-board-core",
+  "apps/prosa/src-tauri",
+  "apps/board/src-tauri",
+]
 resolver = "2"
 
 [workspace.package]
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 authors = ["cavebirb"]

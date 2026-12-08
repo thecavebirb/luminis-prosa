@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thecavebirb/luminis-prosa/releases">Download Releases</a> ·
+  <a href="https://github.com/thecavebirb/luminis-suite/releases">Download Releases</a> ·
   <a href="#features">Features</a> ·
   <a href="#export-formats">Export Formats</a> ·
   <a href="#development">Development</a> ·
@@ -67,7 +67,7 @@ Luminis Prosa renders exports natively in Rust (`luminis-core`) with no external
 
 ## Download
 
-Prebuilt installers for **Windows** (`.exe` / `.msi`), **macOS** (universal `.dmg`), and **Linux** (`.AppImage` / `.deb`) are published on [GitHub Releases](https://github.com/thecavebirb/luminis-prosa/releases).
+Prebuilt installers for **Windows** (`.exe` / `.msi`), **macOS** (universal `.dmg`), and **Linux** (`.AppImage` / `.deb`) are published on [GitHub Releases](https://github.com/thecavebirb/luminis-suite/releases).
 
 ## Development
 
