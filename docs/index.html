@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Luminis Suite — Offline Screenwriting, Novel, Comic &amp; Storyboard Studio</title>
+  <title>Luminis Suite: Offline Screenwriting, Novel, Comic, and Storyboard Studio</title>
   <meta name="description" content="Luminis Suite is a free, open-source, offline desktop suite for writing and storyboarding: Luminis Prosa (.fountain screenplays, novels, comic/webtoon scripts with Rust PDF/FDX/EPUB/DOCX export) and Luminis Board (SVG vector storyboards, 2D camera keyframes, OpenTimelineIO timelines, H.264 MP4)." />
   <meta name="keywords" content="Luminis Suite, Luminis Prosa, Luminis Board, screenwriting software, Fountain editor, Final Draft alternative, Scrivener alternative, novel writing app, comic script editor, storyboard software, animatics studio, OpenTimelineIO, local-first, open source, GPL-3.0" />
   <link rel="canonical" href="https://thecavebirb.github.io/luminis-suite/" />
@@ -12,14 +12,14 @@
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Luminis Suite — Offline Writing &amp; Storyboarding Studio" />
+  <meta property="og:title" content="Luminis Suite: Offline Writing and Storyboarding Studio" />
   <meta property="og:description" content="Free, open-source, local-first desktop apps for screenplays, novels, comic scripts (Luminis Prosa) and vector storyboards &amp; animatics (Luminis Board). Built with Tauri v2 and Rust." />
   <meta property="og:url" content="https://thecavebirb.github.io/luminis-suite/" />
   <meta property="og:image" content="https://thecavebirb.github.io/luminis-suite/screenshots/screenplay-editor.png" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Luminis Suite — Offline Writing &amp; Storyboarding Studio" />
+  <meta name="twitter:title" content="Luminis Suite: Offline Writing and Storyboarding Studio" />
   <meta name="twitter:description" content="Open-source, local-first desktop apps for screenwriting, novel writing, comic scripting, and vector storyboarding." />
   <meta name="twitter:image" content="https://thecavebirb.github.io/luminis-suite/screenshots/screenplay-editor.png" />
 
@@ -127,10 +127,10 @@
         <div>
           <h1>Write the script. Board the film. Own every file.</h1>
           <p class="hero-lead">
-            Luminis Suite pairs two offline, open-source desktop studios built with Tauri v2 and Rust:
-            <strong>Luminis Prosa</strong> for plain-text screenplays, novels, and comic scripts, and
-            <strong>Luminis Board</strong> for vector storyboards and animatics.
+            Offline, open-source desktop studios built with Tauri v2 and Rust.
+            <strong>Luminis Prosa</strong> for plain-text writing, and <strong>Luminis Board</strong> for vector storyboarding.
           </p>
+
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://github.com/thecavebirb/luminis-suite/releases">Download Installers</a>
             <a class="btn btn-secondary" href="https://github.com/thecavebirb/luminis-suite">View Source on GitHub</a>
@@ -155,6 +155,7 @@
                 data-img="screenshots/screenplay-editor.png"
                 data-alt="Luminis Prosa paginated Fountain screenplay studio"
                 data-format=".fountain + .luminis.json"
+                data-status="Screenplay · WGA Courier Prime 12pt · Pure-Rust PDF / FDX / EPUB / DOCX"
               >
                 <img src="assets/app-icon.png" alt="" />
                 Luminis Prosa
@@ -168,6 +169,7 @@
                 data-img="screenshots/board-timeline.png"
                 data-alt="Luminis Board vector storyboard stage and OpenTimelineIO timeline"
                 data-format=".lboard (timeline.otio + SVG)"
+                data-status="Storyboard · 24 fps · 2D Camera Keyframes · PDF / MP4 / PNG"
               >
                 <img src="assets/board-icon.png" alt="" />
                 Luminis Board
@@ -182,6 +184,10 @@
               alt="Luminis Prosa paginated Fountain screenplay studio"
             />
           </div>
+          <div class="stage-statusbar">
+            <span id="hero-stage-status">Screenplay · WGA Courier Prime 12pt · Pure-Rust PDF / FDX / EPUB / DOCX</span>
+            <span>Default Theme</span>
+          </div>
         </div>
       </div>
     </section>
@@ -195,10 +201,8 @@
               <h2>Luminis Prosa</h2>
             </div>
             <p class="app-summary">
-              Plain-text studio for paginated screenplays, novels, and comic/webtoon panel scripts.
-              Manuscripts live on disk as standard <span class="mono-inline">.fountain</span> and
-              <span class="mono-inline">.md</span> files, with optional notes, Codex entries, boneyard cuts,
-              and snapshots in a readable <span class="mono-inline">.luminis.json</span> sidecar.
+              Plain-text studio for screenplays, novels, and comic scripts in
+              <span class="mono-inline">.fountain</span> and <span class="mono-inline">.md</span>.
             </p>
           </div>
           <div class="pill-tabs" role="tablist" aria-label="Luminis Prosa views">
@@ -265,27 +269,37 @@
 
           <div class="spec-list">
             <div class="spec-block">
-              <h3>Scripts, Prose &amp; Sequential Art</h3>
+              <h3>Formats</h3>
+              <p>Screenplays, stageplays, sitcoms, Trade 6x9 and Shunn novels, comics, and webtoons.</p>
+            </div>
+            <div class="spec-block">
+              <h3>Drafting &amp; revision</h3>
               <p>
-                Draft Screenplays, Stageplays, Multi-Cam Sitcoms, Audio Dramas, Trade 6x9 or Shunn Novels,
-                Short Stories, Web Novels, and Print Comic or Webtoon scripts with auto-numbered pages and panels.
+                <kbd>Tab</kbd> element cycling, <kbd>Mod+K</kbd> palette, Codex backlinks, redline snapshots, and Revision Mode.
               </p>
             </div>
             <div class="spec-block">
-              <h3>Keyboard-First Drafting &amp; Revision</h3>
+              <h3>Native Rust exports</h3>
               <p>
-                Cycle elements with <span class="mono-inline">Tab</span> and <span class="mono-inline">Enter</span>,
-                jump with <span class="mono-inline">Mod+K</span>, track characters in the Codex with automatic
-                scene backlinks, compare Snapshots with redline diffs, and lock A-pages in Revision Mode.
+                WGA PDF, Final Draft (<span class="mono-inline">.fdx</span>), Word (<span class="mono-inline">.docx</span>), and EPUB 3 (<span class="mono-inline">.epub</span>).
               </p>
             </div>
-            <div class="spec-block">
-              <h3>Pure-Rust Native Exports</h3>
-              <p>
-                <span class="mono-inline">crates/luminis-core</span> renders WGA-paginated PDF,
-                Final Draft (<span class="mono-inline">.fdx</span>), Word (<span class="mono-inline">.docx</span>),
-                and EPUB 3 (<span class="mono-inline">.epub</span>) with zero external office tools.
-              </p>
+
+            <div class="app-download-box">
+              <div class="download-row">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/thecavebirb/luminis-suite/releases?q=prosa-v"
+                  data-download-app="prosa"
+                  data-app-name="Prosa"
+                >
+                  <span data-download-label>Download Prosa</span>
+                </a>
+                <span class="download-meta" data-release-meta="prosa">Latest release</span>
+              </div>
+              <div class="os-links" data-os-links="prosa">
+                <a href="https://github.com/thecavebirb/luminis-suite/releases?q=prosa-v">Windows · macOS · Linux installers</a>
+              </div>
             </div>
           </div>
         </div>
@@ -301,8 +315,7 @@
               <h2>Luminis Board</h2>
             </div>
             <p class="app-summary">
-              Vector storyboard and animatics studio combining a multi-layer SVG drawing stage, a storyboard
-              card wall, keyframed 2D camera moves, and frame-accurate playback inside a portable
+              SVG storyboard and animatics studio with 2D camera keyframes inside a portable
               <span class="mono-inline">.lboard</span> archive.
             </p>
           </div>
@@ -346,27 +359,37 @@
         <div class="showcase-grid reverse">
           <div class="spec-list">
             <div class="spec-block">
-              <h3>Vector Stage &amp; Layers</h3>
+              <h3>Vector stage</h3>
+              <p>Pressure brushes, shapes, onion skinning, safe frames, and per-panel layers.</p>
+            </div>
+            <div class="spec-block">
+              <h3>2D camera &amp; timeline</h3>
               <p>
-                Draw with pressure-sensitive vector brushes, shape tools, onion skinning, safe frames, and
-                per-panel multi-layer stacks with opacity, lock, and an HSV color wheel.
+                Camera keyframes (<kbd>Tab</kbd>), Wall view (<kbd>Shift+W</kbd>), and <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> playback.
               </p>
             </div>
             <div class="spec-block">
-              <h3>2D Camera Keyframes &amp; Animatics</h3>
+              <h3>OpenTimelineIO</h3>
               <p>
-                Keyframe pan, zoom, and rotation per panel with linear or eased curves, preview Camera View
-                with <span class="mono-inline">Tab</span>, mix audio tracks, and shuttle playback with
-                <span class="mono-inline">J</span> / <span class="mono-inline">K</span> / <span class="mono-inline">L</span>.
+                Portable <span class="mono-inline">.lboard</span> archives (<span class="mono-inline">timeline.otio</span> + <span class="mono-inline">.svg</span>) or unpacked OTIO folders.
               </p>
             </div>
-            <div class="spec-block">
-              <h3>OpenTimelineIO &amp; Portable Archives</h3>
-              <p>
-                Saves a single Deflate-compressed <span class="mono-inline">.lboard</span> archive containing
-                <span class="mono-inline">timeline.otio</span>, lossless per-layer <span class="mono-inline">.svg</span>
-                files, and embedded assets — or opens and saves unpacked OTIO folders.
-              </p>
+
+            <div class="app-download-box">
+              <div class="download-row">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/thecavebirb/luminis-suite/releases?q=board-v"
+                  data-download-app="board"
+                  data-app-name="Board"
+                >
+                  <span data-download-label>Download Board</span>
+                </a>
+                <span class="download-meta" data-release-meta="board">Latest release</span>
+              </div>
+              <div class="os-links" data-os-links="board">
+                <a href="https://github.com/thecavebirb/luminis-suite/releases?q=board-v">Windows · macOS · Linux installers</a>
+              </div>
             </div>
           </div>
 
@@ -388,11 +411,7 @@
 
     <section class="section section-alt" id="formats">
       <div class="container">
-        <h2 class="section-heading">Open Formats &amp; Native Exports</h2>
-        <p class="section-intro">
-          Both applications store work in inspectable local files and share 14 Light and Dark palettes in
-          <span class="mono-inline">packages/ui-tokens</span> with signed Tauri v2 in-app updates.
-        </p>
+        <h2 class="section-heading">Open formats and native exports</h2>
 
         <div class="table-wrap">
           <table>
@@ -414,8 +433,8 @@
               <tr>
                 <td><strong>Luminis Board</strong></td>
                 <td><span class="mono-inline">.lboard</span> (Deflate: <span class="mono-inline">timeline.otio</span> + <span class="mono-inline">.svg</span>) or unpacked OTIO folder</td>
-                <td>Vector storyboarding, Scene &amp; Panel Wall, 2D camera keyframing, multi-track audio animatics, custom 1–120 fps specs</td>
-                <td>Storyboard PDF (4 layouts, Letter/A4, Start-&gt;End camera boxes), H.264 MP4 + AAC audio (WebCodecs), PNG/JPG frames &amp; ZIP</td>
+                <td>Vector storyboarding, Scene and Panel Wall, 2D camera keyframing, multi-track audio animatics, custom 1 to 120 fps specs</td>
+                <td>Storyboard PDF (4 layouts, Letter/A4, start and end camera boxes), H.264 MP4 + AAC audio (WebCodecs), PNG/JPG frames &amp; ZIP</td>
               </tr>
             </tbody>
           </table>
@@ -425,62 +444,37 @@
 
     <section class="section" id="faq">
       <div class="container">
-        <h2 class="section-heading">Frequently Asked Questions</h2>
-        <p class="section-intro">
-          Answers about licensing, offline privacy, file compatibility, and desktop builds.
-        </p>
+        <h2 class="section-heading">Frequently asked questions</h2>
 
         <div class="faq-list">
-          <details class="faq-item" open>
+          <details class="faq-item">
             <summary>Is Luminis Suite free and open source?</summary>
-            <p>
-              Yes. Both Luminis Prosa and Luminis Board are free software under the GNU General Public License v3.0
-              (GPL-3.0). There are no subscriptions, user accounts, or paywalled export formats.
-            </p>
+            <p>Yes, GPL-3.0 free software with no subscriptions or paywalled exports.</p>
           </details>
 
-          <details class="faq-item" open>
+          <details class="faq-item">
             <summary>Does Luminis work completely offline?</summary>
-            <p>
-              Yes. Every writing, storyboarding, diffing, playback, and export workflow runs locally on your machine
-              with zero telemetry and no cloud requirement.
-            </p>
+            <p>Yes. Everything runs locally on Windows, macOS, and Linux with zero telemetry.</p>
           </details>
 
           <details class="faq-item">
             <summary>Can Prosa open and export Final Draft (.fdx) files?</summary>
-            <p>
-              Yes. Luminis Prosa stores scripts in plain-text <span class="mono-inline">.fountain</span> on disk and
-              includes a pure-Rust <span class="mono-inline">.fdx</span> importer and exporter alongside PDF and
-              <span class="mono-inline">.docx</span> export.
-            </p>
+            <p>Yes. Prosa includes a pure-Rust <span class="mono-inline">.fdx</span> importer and exporter alongside <span class="mono-inline">.fountain</span>, PDF, <span class="mono-inline">.docx</span>, and <span class="mono-inline">.epub</span>.</p>
           </details>
 
           <details class="faq-item">
             <summary>What is inside a .lboard storyboard file?</summary>
-            <p>
-              A <span class="mono-inline">.lboard</span> file is a standard Deflate ZIP archive containing
-              <span class="mono-inline">project.json</span>, an OpenTimelineIO <span class="mono-inline">timeline.otio</span>
-              edit list, per-panel and per-layer <span class="mono-inline">.svg</span> files, and embedded media assets.
-            </p>
+            <p>A Deflate ZIP containing <span class="mono-inline">project.json</span>, <span class="mono-inline">timeline.otio</span>, per-layer <span class="mono-inline">.svg</span> files, and embedded media.</p>
           </details>
 
           <details class="faq-item">
             <summary>Which operating systems are supported?</summary>
-            <p>
-              Prebuilt installers are published on GitHub Releases for Windows (<span class="mono-inline">.exe</span> /
-              <span class="mono-inline">.msi</span>), macOS (universal <span class="mono-inline">.dmg</span>), and Linux
-              (<span class="mono-inline">.AppImage</span> / <span class="mono-inline">.deb</span>).
-            </p>
+            <p>Windows (<span class="mono-inline">.exe</span> / <span class="mono-inline">.msi</span>), macOS (universal <span class="mono-inline">.dmg</span>), and Linux (<span class="mono-inline">.AppImage</span> / <span class="mono-inline">.deb</span>).</p>
           </details>
 
           <details class="faq-item">
             <summary>How do in-app updates work?</summary>
-            <p>
-              Each app ships signed Tauri v2 updates through GitHub Releases (<span class="mono-inline">prosa-v*</span>
-              and <span class="mono-inline">board-v*</span>) and lets you review release notes and install updates from
-              Settings -&gt; Updates.
-            </p>
+            <p>Signed Tauri v2 updates via GitHub Releases, installed from Settings, then Updates.</p>
           </details>
         </div>
       </div>

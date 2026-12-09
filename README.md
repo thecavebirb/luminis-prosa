@@ -7,7 +7,7 @@
 <h1 align="center">Luminis Suite</h1>
 
 <p align="center">
-  <strong>Free, open-source, offline desktop suite for screenwriting, novel writing, comic scripting, and vector storyboarding.</strong><br />
+  <strong>Free, open-source, offline desktop apps for screenwriting, novel writing, comic scripting, and storyboarding.</strong><br />
   Built with Tauri v2, React 19, TypeScript, and Rust.
 </p>
 
@@ -15,7 +15,7 @@
   <a href="https://github.com/thecavebirb/luminis-suite/releases?q=prosa-v">
     <img src="https://img.shields.io/github/v/release/thecavebirb/luminis-suite?filter=prosa-v*&label=Luminis%20Prosa&color=255851" alt="Luminis Prosa latest release" />
   </a>
-  <a href="https://github.com/thecavebirb/luminis-suite/releases?q=board-v">
+  <a href="https://github.com/thecavebirb/luminis-suite?q=board-v">
     <img src="https://img.shields.io/github/v/release/thecavebirb/luminis-suite?filter=board-v*&label=Luminis%20Board&color=c79a5b" alt="Luminis Board latest release" />
   </a>
   <a href="LICENSE">
@@ -26,7 +26,7 @@
 
 <p align="center">
   <a href="https://thecavebirb.github.io/luminis-suite/">Website</a> ·
-  <a href="https://github.com/thecavebirb/luminis-suite/releases">Download Releases</a> ·
+  <a href="https://github.com/thecavebirb/luminis-suite/releases">Download releases</a> ·
   <a href="#apps">Apps</a> ·
   <a href="#luminis-prosa">Luminis Prosa</a> ·
   <a href="#luminis-board">Luminis Board</a> ·
@@ -38,31 +38,31 @@
 
 ## What is Luminis Suite?
 
-**Luminis Suite** is a local-first creative production suite for writers, filmmakers, and storyboard artists. It includes two native desktop applications:
+Luminis Suite is an offline, local-first desktop suite for screenwriters, novelists, comic writers, and storyboard artists. It includes two native applications.
 
-- **Luminis Prosa** — a plain-text writing studio for screenplays, stageplays, novels, short fiction, and comic/webtoon panel scripts (an offline, open-source alternative to Final Draft, Fade In, and Scrivener).
-- **Luminis Board** — a vector storyboard and animatics studio with SVG layers, 2D camera keyframes, and OpenTimelineIO (`.otio`) timelines (an offline, open-source alternative to Storyboarder and Storyboard Pro).
+- **Luminis Prosa.** A plain-text writing studio for screenplays, stageplays, novels, short fiction, and comic or webtoon scripts. It is an open-source, subscription-free alternative to Final Draft, Fade In, and Scrivener.
+- **Luminis Board.** An SVG storyboard and animatics studio for sketching panels, blocking 2D camera moves, and cutting scenes to audio on an OpenTimelineIO timeline. It is an open-source alternative to Storyboarder and Storyboard Pro.
 
-Every project lives on disk in open, inspectable files (`.fountain`, `.md`, `.lboard`, `.otio`, `.svg`, `.json`) with zero accounts, zero telemetry, zero subscriptions, and no external office suite required for exports.
+Every project saves directly to your drive in open, inspectable files (`.fountain`, `.md`, `.lboard`, `timeline.otio`, `.svg`, `.json`). Both apps run without accounts, subscriptions, telemetry, or internet access.
 
 ---
 
 ## Apps
 
-| App | Purpose | Native Project Format | Supported Exports | Release Tag |
+| App | Purpose | Native project format | Supported exports | Release tag |
 | :--- | :--- | :--- | :--- | :--- |
 | [**Luminis Prosa**](#luminis-prosa) | Screenplay, novel, prose, and comic/webtoon script studio | `.fountain`, `.md` + `.luminis.json` sidecar | PDF, Final Draft (`.fdx`), Word (`.docx`), EPUB 3 (`.epub`), `.fountain`, `.md`, `.txt` | `prosa-v*` |
-| [**Luminis Board**](#luminis-board) | Vector storyboard, animatic timeline, and camera studio | `.lboard` (Deflate archive: `timeline.otio` + SVG layers + assets) or unpacked OTIO folder | Storyboard PDF, H.264 MP4 + AAC audio, PNG / JPG panels (folder or ZIP) | `board-v*` |
+| [**Luminis Board**](#luminis-board) | Vector storyboard, animatic timeline, and camera studio | `.lboard` (Deflate archive: `timeline.otio` + SVG layers + assets) or unpacked OTIO folder | Storyboard PDF, H.264 MP4 + AAC audio, PNG or JPG panels (folder or ZIP) | `board-v*` |
 
 ---
 
-## Why Luminis Suite?
+## Why creatives use Luminis Suite
 
-- **Zero lock-in file ownership:** Manuscripts stay in plain-text `.fountain` and `.md` files. Storyboards store standard `timeline.otio` edit lists and lossless `.svg` layers inside a readable Deflate archive.
-- **Native Rust export engine:** `crates/luminis-core` paginates and renders WGA screenplays, Trade 6×9 and Shunn novels, comic panel scripts, `.fdx`, `.docx`, and `.epub` files directly in Rust without LibreOffice, Microsoft Word, or an internet connection.
-- **100% offline and private:** No cloud sync requirement, no user accounts, and no telemetry.
-- **Cross-platform desktop apps:** Prebuilt native installers for Windows (`.exe`, `.msi`), macOS (universal `.dmg`), and Linux (`.AppImage`, `.deb`).
-- **Unified design system:** Both apps share `packages/ui-tokens` with 14 Light and Dark palettes and signed Tauri v2 in-app updates.
+- **Plain-text and open-archive ownership.** Manuscripts save directly as `.fountain` and `.md` files that open in any text editor. Storyboards save as a `.lboard` ZIP archive containing a standard OpenTimelineIO `timeline.otio` edit list and lossless `.svg` layers.
+- **Built-in submission and print exports.** The Rust engine in `crates/luminis-core` paginates WGA screenplays, Trade 6x9 and Shunn novels, and comic panel scripts. It exports `.pdf`, Final Draft (`.fdx`), Word (`.docx`), and `.epub` with no Microsoft Word, LibreOffice, or internet connection.
+- **Private and offline by design.** Work on a flight or in an air-gapped studio with zero login walls, zero telemetry, and zero cloud sync.
+- **Fast native desktop performance.** Built with Tauri v2 and Rust, with prebuilt installers for Windows (`.exe`, `.msi`), macOS (universal `.dmg`), and Linux (`.AppImage`, `.deb`).
+- **14 Light and Dark palettes.** Both apps share `packages/ui-tokens` with 14 palettes tuned for long day and night sessions, plus signed in-app updates via GitHub Releases.
 
 ---
 
@@ -70,40 +70,40 @@ Every project lives on disk in open, inspectable files (`.fountain`, `.md`, `.lb
 
 <p>
   <img src="assets/app-icon.png" alt="Luminis Prosa icon" width="28" align="absmiddle" />
-  <strong>Plain-text writing studio for paginated screenplays, novels, and comic/webtoon panel scripts.</strong>
+  <strong>Plain-text writing studio for paginated screenplays, novels, and comic or webtoon panel scripts.</strong>
 </p>
 
-Your manuscripts stay in plain-text `.fountain` and `.md` files on disk, while optional project metadata (inline notes, Codex entries, boneyard cuts, snapshots, and revision state) lives in a human-readable `.luminis.json` sidecar beside the file.
+Your manuscripts stay in plain-text `.fountain` and `.md` files on disk. Optional project metadata (inline notes, Codex entries, boneyard cuts, snapshots, and revision state) lives in a human-readable `.luminis.json` sidecar beside the file.
 
-### Writing Modes & Tools
-- **Scripts (`.fountain`):** Screenplay (WGA Courier Prime 12pt), Stageplay, Multi-Cam Sitcom, and Audio Drama.
-- **Prose (`.md`):** Novel (Trade Book 6×9, Shunn Standard Manuscript, or Pageless Flow), Short Story, and Web Novel.
-- **Sequential Art (`.md`):** Print Comic and Webtoon panel scripts on paginated Courier pages (Kenny Porter / Dark Horse layout) with auto-numbered pages, episodes, and panels, `Tab` element cycling (`Panel`, `Character`, `Dialogue`, `Caption`, `SFX`), and character autocomplete.
-- **Three Views:** Paginated **Page** view, **Index Cards** / plot grid, and **Title Page / Cover Editor**.
-- **Revision & Reference:** Cursor-anchored **Notes**, **Cuts** (boneyard), **Codex** with automatic scene backlinks, **Snapshots** with redline diffs, **Revision Mode** with locked A-pages and colored draft sets, **Split Reference Pane**, **Character Isolation**, writing sprint timer, and session word-count goals.
-- **Keyboard-first workflow:** `Tab` / `Shift+Tab` and `Enter` element cycling, `Mod+1..0` element shortcuts, `Mod+K` command palette, `Mod+F` find/replace, `Mod+Shift+X` cut-to-boneyard, and character/slugline autocomplete.
+### Writing modes and tools
+- **Scripts (`.fountain`).** Screenplay (WGA Courier Prime 12pt), Stageplay, Multi-Cam Sitcom, and Audio Drama.
+- **Prose (`.md`).** Novel (Trade Book 6x9, Shunn Standard Manuscript, or Pageless Flow), Short Story, and Web Novel.
+- **Sequential art (`.md`).** Print Comic and Webtoon panel scripts on paginated Courier pages (Kenny Porter / Dark Horse layout) with auto-numbered pages, episodes, and panels, `Tab` element cycling (`Panel`, `Character`, `Dialogue`, `Caption`, `SFX`), and character autocomplete.
+- **Three views.** Paginated **Page** view, **Index Cards** plot grid, and **Title Page / Cover Editor**.
+- **Revision and reference.** Cursor-anchored **Notes**, **Cuts** (boneyard), **Codex** with automatic scene backlinks, **Snapshots** with redline diffs, **Revision Mode** with locked A-pages and colored draft sets, **Split Reference Pane**, **Character Isolation**, writing sprint timer, and session word-count goals.
+- **Keyboard-first workflow.** `Tab` / `Shift+Tab` and `Enter` element cycling, `Mod+1..0` element shortcuts, `Mod+K` command palette, `Mod+F` find and replace, `Mod+Shift+X` cut to boneyard, and character or slugline autocomplete.
 
-### Prosa Export Formats
+### Prosa export formats
 Rendered natively in Rust (`crates/luminis-core`):
 
-| Manuscript Type | Export Formats |
+| Manuscript type | Export formats |
 | :--- | :--- |
-| **Screenplay / Scripts** | Industry PDF (Courier Prime 12pt, WGA margins, optional watermark & scene numbers), Final Draft (`.fdx`), Word (`.docx`), Fountain (`.fountain`) |
-| **Novel / Prose** | Print / Manuscript PDF (Trade 6×9 Book or Shunn Manuscript), EPUB 3 (`.epub` with cover & chapter navigation), Word (`.docx`), Markdown (`.md`) |
-| **Comic / Webtoon** | Panel Script PDF (Courier Prime 12pt, Porter / Dark Horse comic & webtoon layout), Formatted Panel Script (`.txt`), Source Markdown (`.md` with YAML frontmatter) |
+| **Screenplay / Scripts** | Industry PDF (Courier Prime 12pt, WGA margins, optional watermark and scene numbers), Final Draft (`.fdx`), Word (`.docx`), Fountain (`.fountain`) |
+| **Novel / Prose** | Print or Manuscript PDF (Trade 6x9 Book or Shunn Manuscript), EPUB 3 (`.epub` with cover and chapter navigation), Word (`.docx`), Markdown (`.md`) |
+| **Comic / Webtoon** | Panel Script PDF (Courier Prime 12pt, Porter / Dark Horse comic and webtoon layout), Formatted Panel Script (`.txt`), Source Markdown (`.md` with YAML frontmatter) |
 
-### Prosa Screenshots
+### Prosa screenshots
 
-#### Paginated Screenplay Studio (Default Light)
+#### Paginated screenplay studio (Default Light)
 ![Luminis Prosa paginated Fountain screenplay editor in Default Light theme](docs/screenshots/screenplay-editor.png)
 
-#### Long-Form Novel & Prose Editor (Default Dark)
+#### Long-form novel and prose editor (Default Dark)
 ![Luminis Prosa long-form novel and prose editor in Default Dark theme](docs/screenshots/novel-editor.png)
 
-#### Comic & Panel Script Editor (Default Dark)
+#### Comic and panel script editor (Default Dark)
 ![Luminis Prosa comic and webtoon panel script editor in Default Dark theme](docs/screenshots/comic-editor.png)
 
-#### Index Cards & Plot Grid (Default Light)
+#### Index cards and plot grid (Default Light)
 ![Luminis Prosa index cards and plot grid view in Default Light theme](docs/screenshots/index-cards.png)
 
 ---
@@ -117,43 +117,43 @@ Rendered natively in Rust (`crates/luminis-core`):
 
 Luminis Board combines a multi-layer vector drawing stage, a storyboard card wall, keyframed 2D camera moves, and frame-accurate animatic playback inside a single portable file.
 
-### Storyboarding & Animatics Tools
-- **Vector Stage:** Pressure-sensitive vector brushes, vector eraser, shape tools (rectangle, ellipse, line, arrow, triangle), image insertion (`Ctrl+Shift+I` or canvas drag-and-drop), eyedropper, persistent object rotation with oriented selection boxes, canvas pan/rotate/flip, onion skinning, safe frames, and rule-of-thirds guides.
-- **Layers & Color:** Per-panel multi-layer stack with visibility, lock, opacity, and reordering, plus a live HSV color wheel.
-- **Timeline & Wall Views (`Shift+W`):** Switch between **Timeline** (drawing stage, frame-accurate playback, `J`/`K`/`L` shuttling, panel splitting, markers, and audio tracks) and **Wall** (scene-grouped or flat panel cards with S/M/L card sizing, live thumbnails, inline action/dialogue/camera notes, duration steppers, and drag-and-drop reordering).
-- **2D Camera Keyframes:** Keyframe pan, zoom, and rotation per panel with linear or eased interpolation and live **Camera View** preview (`Tab`).
-- **Custom Specs & Presets:** Aspect and resolution presets (1080p, 4K, Scope, Vertical, Square) and frame rates (`12`, `24`, `25`, `30`, `60` fps), or any custom width, height, and FPS (`1–120`).
-- **Portable `.lboard` Container:** Saves a single Deflate-compressed `.lboard` archive containing `project.json`, an OpenTimelineIO `timeline.otio` edit list, per-panel `panel.svg` renders, lossless per-layer `.svg` files, and embedded image/audio assets. Also saves and opens unpacked OTIO project folders.
+### Storyboarding and animatics tools
+- **Vector stage.** Pressure-sensitive vector brushes, vector eraser, shape tools (rectangle, ellipse, line, arrow, triangle), image insertion (`Ctrl+Shift+I` or canvas drag and drop), eyedropper, persistent object rotation with oriented selection boxes, canvas pan/rotate/flip, onion skinning, safe frames, and rule-of-thirds guides.
+- **Layers and color.** Per-panel multi-layer stack with visibility, lock, opacity, and reordering, plus a live HSV color wheel.
+- **Timeline and Wall views (`Shift+W`).** Switch between **Timeline** (drawing stage, frame-accurate playback, `J`/`K`/`L` shuttling, panel splitting, markers, and audio tracks) and **Wall** (scene-grouped or flat panel cards with S/M/L card sizing, live thumbnails, inline action, dialogue, and camera notes, duration steppers, and drag-and-drop reordering).
+- **2D camera keyframes.** Keyframe pan, zoom, and rotation per panel with linear or eased interpolation and live **Camera View** preview (`Tab`).
+- **Custom specs and presets.** Choose aspect and resolution presets (1080p, 4K, Scope, Vertical, Square) and frame rates (`12`, `24`, `25`, `30`, `60` fps), or enter any custom width, height, and FPS (`1` to `120`).
+- **Portable `.lboard` container.** Saves a single Deflate-compressed `.lboard` archive containing `project.json`, an OpenTimelineIO `timeline.otio` edit list, per-panel `panel.svg` renders, lossless per-layer `.svg` files, and embedded image and audio assets. Also saves and opens unpacked OTIO project folders.
 
-### Board Export Formats
+### Board export formats
 
 | Output | Options |
 | :--- | :--- |
-| **Storyboard PDF** | 4 layouts (3-panel vertical, 2×2, 3×2, 1-panel full), US Letter / A4, optional cover page, Start->End camera boxes, and watermark |
+| **Storyboard PDF** | 4 layouts (3-panel vertical, 2x2, 3x2, 1-panel full), US Letter / A4, optional cover page, start and end camera boxes, and watermark |
 | **MP4 Video** | Hardware-encoded H.264 (WebCodecs) with mixed AAC audio tracks |
-| **PNG / JPG Panels** | All panels, active scene, picked panels, or individual panel export (folder of files or ZIP), custom scale, transparent PNG option, Start+End frames, and custom file naming |
+| **PNG / JPG Panels** | All panels, active scene, picked panels, or individual panel export (folder of files or ZIP), custom scale, transparent PNG option, start and end frames, and custom file naming |
 
-### Board Screenshots
+### Board screenshots
 
-#### Vector Stage & Animatic Timeline (Default Dark)
+#### Vector stage and animatic timeline (Default Dark)
 ![Luminis Board vector drawing stage and OpenTimelineIO animatic timeline in Default Dark theme](docs/screenshots/board-timeline.png)
 
-#### Storyboard Wall View (Default Light)
+#### Storyboard wall view (Default Light)
 ![Luminis Board storyboard wall view with scene-grouped panel cards in Default Light theme](docs/screenshots/board-wall.png)
 
-#### Export Studio (PDF, MP4, and PNG/JPG Panels)
-![Luminis Board export studio for PDF, H.264 MP4 video, and PNG/JPG panels](docs/screenshots/board-export.png)
+#### Export studio (PDF, MP4, and PNG or JPG panels)
+![Luminis Board export studio for PDF, H.264 MP4 video, and PNG or JPG panels](docs/screenshots/board-export.png)
 
 ---
 
-## Shared Platform
+## Shared platform
 
-- **14 Light & Dark Themes (`packages/ui-tokens`):** Shared color palettes, typography, motion curves, and translucent surfaces across Luminis Prosa and Luminis Board.
-- **Independent Auto-Updates:** Signed Tauri v2 in-app updates connected to GitHub Releases. Each app checks its own manifest (`latest-prosa.json` or `latest-board.json` on the `updater-manifests` branch), shows release notes and download progress in **Settings -> Updates**, and installs and restarts directly.
+- **14 Light and Dark themes (`packages/ui-tokens`).** Shared color palettes, typography, motion curves, and translucent surfaces across Luminis Prosa and Luminis Board.
+- **Independent auto-updates.** Signed Tauri v2 in-app updates connected to GitHub Releases. Each app checks its own manifest (`latest-prosa.json` or `latest-board.json` on the `updater-manifests` branch), displays release notes and download progress in **Settings**, **Updates**, and installs and restarts directly.
 
 ---
 
-## Frequently Asked Questions
+## Frequently asked questions
 
 **Is Luminis Suite free and open source?**  
 Yes. Both Luminis Prosa and Luminis Board are free software licensed under the [GNU General Public License v3.0](LICENSE). There are no subscriptions, accounts, or paywalled export formats.
@@ -162,7 +162,7 @@ Yes. Both Luminis Prosa and Luminis Board are free software licensed under the [
 Yes. Luminis Suite runs 100% locally on Windows, macOS, and Linux with zero telemetry and no cloud dependency.
 
 **Can Luminis Prosa import and export Final Draft (`.fdx`) and Fountain (`.fountain`) scripts?**  
-Yes. Luminis Prosa stores scripts in plain-text `.fountain` natively and includes a pure-Rust `.fdx` importer/exporter alongside WGA-paginated PDF and `.docx` export.
+Yes. Luminis Prosa stores scripts in plain-text `.fountain` natively and includes a pure-Rust `.fdx` importer and exporter alongside WGA-paginated PDF and `.docx` export.
 
 **What file format does Luminis Board use?**  
 Luminis Board saves `.lboard` files (Deflate archives containing `project.json`, OpenTimelineIO `timeline.otio`, per-panel and per-layer `.svg` files, and embedded media) and can also read and write unpacked OTIO project folders.
@@ -212,15 +212,15 @@ npm run tauri:prosa build
 npm run tauri:board build
 ```
 
-### Repository Structure
+### Repository structure
 
-- `apps/prosa/` — Luminis Prosa React/ProseMirror frontend (`src/`) and Tauri v2 shell (`src-tauri/`).
-- `apps/board/` — Luminis Board vector canvas, timeline, wall, exporters (`src/`), and Tauri v2 shell (`src-tauri/`).
-- `packages/ui-tokens/` — Shared CSS design tokens, 14 Light/Dark themes, motion curves, and GitHub Release updater client.
-- `crates/luminis-core/` — Pure-Rust manuscript engine for `.fountain`, `.md`, `.fdx`, pagination, diffs, reports, and PDF/EPUB/DOCX export.
-- `crates/luminis-board-core/` — Pure-Rust storyboard data types, script import, and project helpers.
-- `docs/` — GitHub Pages site (`docs/index.html`) and application screenshots (`docs/screenshots/`).
-- `.github/workflows/` — Independent cross-platform release pipelines ([release-prosa.yml](.github/workflows/release-prosa.yml) and [release-board.yml](.github/workflows/release-board.yml)).
+- `apps/prosa/` contains the Luminis Prosa React/ProseMirror frontend (`src/`) and Tauri v2 shell (`src-tauri/`).
+- `apps/board/` contains the Luminis Board vector canvas, timeline, wall, exporters (`src/`), and Tauri v2 shell (`src-tauri/`).
+- `packages/ui-tokens/` contains shared CSS design tokens, 14 Light/Dark themes, motion curves, and the GitHub Release updater client.
+- `crates/luminis-core/` contains the pure-Rust manuscript engine for `.fountain`, `.md`, `.fdx`, pagination, diffs, reports, and PDF/EPUB/DOCX export.
+- `crates/luminis-board-core/` contains the pure-Rust storyboard data types, script import, and project helpers.
+- `docs/` contains the GitHub Pages site (`docs/index.html`) and application screenshots (`docs/screenshots/`).
+- `.github/workflows/` contains independent cross-platform release pipelines ([release-prosa.yml](.github/workflows/release-prosa.yml) and [release-board.yml](.github/workflows/release-board.yml)).
 
 ---
 
