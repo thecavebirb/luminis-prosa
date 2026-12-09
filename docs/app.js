@@ -277,5 +277,49 @@
     });
   };
 
+  // Download chooser modal
+  const modal = document.getElementById("download-modal");
+  const modalClose = document.getElementById("download-modal-close");
+  let lastTrigger = null;
+
+  const openModal = (trigger) => {
+    if (!modal) return;
+    lastTrigger = trigger || null;
+    modal.hidden = false;
+    modal.setAttribute("aria-hidden", "false");
+    requestAnimationFrame(() => modal.classList.add("is-open"));
+    if (modalClose) modalClose.focus();
+  };
+
+  const closeModal = () => {
+    if (!modal || modal.hidden) return;
+    modal.classList.remove("is-open");
+    modal.setAttribute("aria-hidden", "true");
+    window.setTimeout(() => {
+      modal.hidden = true;
+      if (lastTrigger && typeof lastTrigger.focus === "function") {
+        lastTrigger.focus();
+      }
+    }, 180);
+  };
+
+  document.querySelectorAll("[data-open-download-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => openModal(btn));
+  });
+
+  if (modalClose) {
+    modalClose.addEventListener("click", closeModal);
+  }
+
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+  });
+
   applyDownloadLinks();
 })();

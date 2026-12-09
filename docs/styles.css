@@ -920,6 +920,126 @@ td strong {
   text-decoration: underline;
 }
 
+/* Download chooser modal */
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(13, 14, 17, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.modal-backdrop.is-open {
+  opacity: 1;
+}
+
+.modal-dialog {
+  width: min(680px, 100%);
+  background: var(--bg-chrome);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--popover-shadow);
+  padding: 22px;
+  transform: translateY(10px) scale(0.98);
+  transition: transform 240ms var(--ease-spring);
+}
+
+.modal-backdrop.is-open .modal-dialog {
+  transform: translateY(0) scale(1);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.modal-header h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-book);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.modal-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast);
+}
+
+.modal-close:hover {
+  background: var(--bg-hover);
+}
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.modal-app-card {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-app-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-app-head img {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+
+.modal-app-head h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal-app-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 960px) {
   .hero-grid,
   .showcase-grid,
@@ -934,6 +1054,10 @@ td strong {
 }
 
 @media (max-width: 640px) {
+  .modal-grid {
+    grid-template-columns: 1fr;
+  }
+
   .container {
     width: min(1160px, calc(100% - 32px));
   }

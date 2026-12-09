@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Gentium+Book+Plus:wght@400;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 
   <!-- Structured Data for Search Engines and AI Assistants -->
   <script type="application/ld+json">
@@ -116,7 +116,7 @@
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle Light and Dark theme">
           <span id="theme-label">Light</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="https://github.com/thecavebirb/luminis-suite/releases">Download</a>
+        <button class="btn btn-primary btn-sm" type="button" data-open-download-modal>Download</button>
       </div>
     </div>
   </header>
@@ -132,7 +132,7 @@
           </p>
 
           <div class="hero-actions">
-            <a class="btn btn-primary" href="https://github.com/thecavebirb/luminis-suite/releases">Download Installers</a>
+            <button class="btn btn-primary" type="button" data-open-download-modal>Download Installers</button>
             <a class="btn btn-secondary" href="https://github.com/thecavebirb/luminis-suite">View Source on GitHub</a>
           </div>
           <ul class="hero-meta">
@@ -495,6 +495,67 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <div class="modal-backdrop" id="download-modal" hidden aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="download-modal-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="download-modal-title">Download Luminis Suite</h2>
+          <p class="modal-subtitle">Choose an app to download the latest installer for your OS.</p>
+        </div>
+        <button class="modal-close" type="button" id="download-modal-close" aria-label="Close download dialog">×</button>
+      </div>
+      <div class="modal-grid">
+        <div class="modal-app-card">
+          <div class="modal-app-head">
+            <img src="assets/app-icon.png" alt="Luminis Prosa icon" />
+            <div>
+              <h3>Luminis Prosa</h3>
+              <p>Screenplays, novels, and comic scripts</p>
+            </div>
+          </div>
+          <div class="download-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/thecavebirb/luminis-suite/releases?q=prosa-v"
+              data-download-app="prosa"
+              data-app-name="Prosa"
+            >
+              <span data-download-label>Download Prosa</span>
+            </a>
+            <span class="download-meta" data-release-meta="prosa">Latest release</span>
+          </div>
+          <div class="os-links" data-os-links="prosa">
+            <a href="https://github.com/thecavebirb/luminis-suite/releases?q=prosa-v">Windows · macOS · Linux installers</a>
+          </div>
+        </div>
+
+        <div class="modal-app-card">
+          <div class="modal-app-head">
+            <img src="assets/board-icon.png" alt="Luminis Board icon" />
+            <div>
+              <h3>Luminis Board</h3>
+              <p>Vector storyboards and animatics</p>
+            </div>
+          </div>
+          <div class="download-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/thecavebirb/luminis-suite/releases?q=board-v"
+              data-download-app="board"
+              data-app-name="Board"
+            >
+              <span data-download-label>Download Board</span>
+            </a>
+            <span class="download-meta" data-release-meta="board">Latest release</span>
+          </div>
+          <div class="os-links" data-os-links="board">
+            <a href="https://github.com/thecavebirb/luminis-suite/releases?q=board-v">Windows · macOS · Linux installers</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>
