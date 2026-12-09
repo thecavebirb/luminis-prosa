@@ -1,0 +1,29 @@
+# Luminis Suite
+
+> Free, open-source (GPL-3.0), offline, local-first desktop suite for screenwriting, novel writing, comic/webtoon scripting, and vector storyboarding. Built with Tauri v2, React 19, TypeScript, and Rust.
+
+- Website: https://thecavebirb.github.io/luminis-suite/
+- Repository: https://github.com/thecavebirb/luminis-suite
+- Releases (Windows .exe/.msi, macOS universal .dmg, Linux .AppImage/.deb): https://github.com/thecavebirb/luminis-suite/releases
+- License: GNU General Public License v3.0
+
+## Applications
+
+### Luminis Prosa (`prosa-v*`)
+Plain-text writing studio for paginated screenplays, novels, and comic/webtoon panel scripts.
+- Native formats: `.fountain` (scripts), `.md` (prose and sequential art), optional `.luminis.json` sidecar for anchored notes, Codex entries with automatic scene backlinks, boneyard cuts, snapshots with redline diffs, and revision state.
+- Modes: Screenplay (WGA Courier Prime 12pt), Stageplay, Multi-Cam Sitcom, Audio Drama, Novel (Trade 6x9, Shunn Standard Manuscript, Pageless Flow), Short Story, Web Novel, Print Comic & Webtoon (Kenny Porter / Dark Horse layout).
+- Native Rust exports (`crates/luminis-core`): Industry PDF, Final Draft (`.fdx`), Word (`.docx`), EPUB 3 (`.epub`), `.fountain`, `.md`, `.txt`.
+- Offline alternative to: Final Draft, Fade In, Scrivener.
+
+### Luminis Board (`board-v*`)
+Vector storyboard and animatics studio with SVG layers, 2D camera keyframes, and OpenTimelineIO timelines.
+- Native formats: `.lboard` (Deflate archive containing `project.json`, `timeline.otio`, per-panel `panel.svg`, lossless per-layer `.svg` files, and embedded media) and unpacked OTIO project folders.
+- Features: Pressure-sensitive vector brushes, shape tools, image insertion, layer stack with HSV color wheel, Timeline and Wall (`Shift+W`) views, `J`/`K`/`L` playback shuttling, audio tracks, 2D pan/zoom/rotate camera keyframes, custom canvas specs and 1-120 fps.
+- Exports: Storyboard PDF (4 layouts, US Letter/A4, Start->End camera boxes), H.264 MP4 video with mixed AAC audio (WebCodecs), PNG/JPG panel sequences (folder or ZIP).
+- Offline alternative to: Storyboarder, Toon Boom Storyboard Pro.
+
+## Shared Platform
+- 14 Light and Dark palettes in `packages/ui-tokens`.
+- Signed Tauri v2 in-app auto-updates via GitHub Releases.
+- Zero telemetry, zero accounts, zero cloud lock-in.

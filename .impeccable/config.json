@@ -1,3 +1,18 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-09T01:09:58.540Z",
+        "reason": "packages/ui-tokens/tokens.css: Default Light (Luminis Warm Paper #eeebe4) is Luminis Suite's own design token palette"
+      }
+    ]
+  }
 }

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://thecavebirb.github.io/luminis-suite/sitemap.xml

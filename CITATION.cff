@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "Luminis Suite"
+message: "If you reference Luminis Suite, Luminis Prosa, or Luminis Board, please cite this repository."
+type: software
+authors:
+  - alias: "cavebirb"
+repository-code: "https://github.com/thecavebirb/luminis-suite"
+url: "https://thecavebirb.github.io/luminis-suite/"
+license: GPL-3.0
+keywords:
+  - screenwriting
+  - fountain
+  - final-draft
+  - novel-writing
+  - comic-script
+  - webtoon
+  - storyboard
+  - animatics
+  - opentimelineio
+  - local-first
+  - offline
+  - tauri
+  - rust
+abstract: >-
+  Luminis Suite is a free, open-source, offline desktop suite for writing and
+  storyboarding built with Tauri v2, React 19, TypeScript, and Rust. It includes
+  Luminis Prosa (a plain-text writing studio for .fountain screenplays, novels,
+  and comic/webtoon scripts with native Rust PDF, FDX, EPUB 3, and DOCX export)
+  and Luminis Board (a vector storyboard and animatics studio using SVG layers,
+  2D camera keyframes, OpenTimelineIO timelines, and .lboard archives).
