@@ -2,8 +2,6 @@
   const REPO = "thecavebirb/luminis-suite";
   const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
   const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
-  const CACHE_KEY = "luminis.site.releases.v1";
-  const CACHE_TTL_MS = 5 * 60 * 1000;
 
   const root = document.documentElement;
   const themeBtn = document.getElementById("theme-toggle");
@@ -142,139 +140,118 @@
     return "windows";
   };
 
-  const OS_LABELS = {
-    windows: "Windows",
-    macos: "macOS",
-    linux: "Linux",
+  const APP_NAMES = { prosa: "Prosa", board: "Board" };
+
+  const installerUrls = (appId, version) => {
+    const tag = `${appId}-v${version}`;
+    const base = `https://github.com/${REPO}/releases/download/${tag}`;
+    const stem = `Luminis.${APP_NAMES[appId]}`;
+    return {
+      version,
+      releaseUrl: `https://github.com/${REPO}/releases/tag/${tag}`,
+      windows: `${base}/${stem}_${version}_x64-setup.exe`,
+      macos: `${base}/${stem}_${version}_universal.dmg`,
+      linux: `${base}/${stem}_${version}_amd64.AppImage`,
+    };
   };
 
-  const formatBytes = (bytes) => {
-    if (!Number.isFinite(bytes) || bytes <= 0) return "";
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  const pickInstallerAsset = (assets, os) => {
-    if (!Array.isArray(assets)) return null;
-    const valid = assets.filter((a) => {
-      const name = (a.name || "").toLowerCase();
-      return (
-        name &&
-        !name.endsWith(".sig") &&
-        !name.endsWith(".json") &&
-        !name.endsWith(".tar.gz") &&
-        !name.endsWith(".nsis.zip")
-      );
-    });
-
-    if (os === "windows") {
-      return (
-        valid.find((a) => a.name.toLowerCase().endsWith(".exe")) ||
-        valid.find((a) => a.name.toLowerCase().endsWith(".msi")) ||
-        null
-      );
-    }
-    if (os === "macos") {
-      return valid.find((a) => a.name.toLowerCase().endsWith(".dmg")) || null;
-    }
-    if (os === "linux") {
-      return (
-        valid.find((a) => a.name.toLowerCase().endsWith(".appimage")) ||
-        valid.find((a) => a.name.toLowerCase().endsWith(".deb")) ||
-        null
-      );
-    }
-    return null;
-  };
-
-  const fetchReleases = async () => {
-    try {
-      const cachedRaw = sessionStorage.getItem(CACHE_KEY);
-      if (cachedRaw) {
-        const cached = JSON.parse(cachedRaw);
-        if (cached && Date.now() - cached.ts < CACHE_TTL_MS && Array.isArray(cached.data)) {
-          return cached.data;
-        }
-      }
-    } catch {
-      // Ignore cache read errors
-    }
-
-    const res = await fetch(RELEASES_API, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+  // Primary source: updater manifest on raw.githubusercontent.com (no API rate limit).
+  const versionFromManifest = async (appId) => {
+    const res = await fetch(
+      `https://raw.githubusercontent.com/${REPO}/updater-manifests/latest-${appId}.json`,
+      { cache: "no-cache" }
+    );
+    if (!res.ok) throw new Error(`manifest ${res.status}`);
     const data = await res.json();
-    try {
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
-    } catch {
-      // Ignore cache write errors
+    if (!data || typeof data.version !== "string") throw new Error("manifest version missing");
+    return data.version.replace(/^v/, "");
+  };
+
+  // Fallback source: GitHub Releases API.
+  const versionFromApi = async (appId) => {
+    const res = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    const releases = await res.json();
+    const prefix = `${appId}-v`;
+    const release = releases.find(
+      (r) => !r.draft && !r.prerelease && typeof r.tag_name === "string" && r.tag_name.startsWith(prefix)
+    );
+    if (!release) throw new Error("no release");
+    return release.tag_name.slice(prefix.length);
+  };
+
+  const resolvers = {};
+  const resolveApp = (appId) => {
+    if (!resolvers[appId]) {
+      resolvers[appId] = versionFromManifest(appId)
+        .catch(() => versionFromApi(appId))
+        .then((version) => installerUrls(appId, version))
+        .catch((err) => {
+          delete resolvers[appId];
+          throw err;
+        });
     }
-    return data;
+    return resolvers[appId];
+  };
+
+  const triggerDownload = (url) => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const applyDownloadLinks = async () => {
     const userOS = detectOS();
-    const osLabel = OS_LABELS[userOS] || "Desktop";
 
-    // Keep clean "Download <app name>" label on each button
     document.querySelectorAll("[data-download-app]").forEach((btn) => {
+      const appId = btn.getAttribute("data-download-app");
       const appName = btn.getAttribute("data-app-name") || "App";
       const labelEl = btn.querySelector("[data-download-label]");
-      if (labelEl) {
-        labelEl.textContent = `Download ${appName}`;
-      }
-    });
+      if (labelEl) labelEl.textContent = `Download ${appName}`;
 
-    let releases;
-    try {
-      releases = await fetchReleases();
-    } catch {
-      return;
-    }
-
-    if (!Array.isArray(releases)) return;
-
-    ["prosa", "board"].forEach((appId) => {
-      const prefix = `${appId}-v`;
-      const release = releases.find(
-        (r) => !r.draft && !r.prerelease && typeof r.tag_name === "string" && r.tag_name.startsWith(prefix)
-      );
-      if (!release) return;
-
-      const version = release.tag_name.slice(prefix.length);
-      const winAsset = pickInstallerAsset(release.assets, "windows");
-      const macAsset = pickInstallerAsset(release.assets, "macos");
-      const linuxAsset = pickInstallerAsset(release.assets, "linux");
-      const primaryAsset = pickInstallerAsset(release.assets, userOS);
-
-      document.querySelectorAll(`[data-download-app="${appId}"]`).forEach((btn) => {
-        const appName = btn.getAttribute("data-app-name") || appId;
-        const labelEl = btn.querySelector("[data-download-label]");
-        if (labelEl) {
-          labelEl.textContent = `Download ${appName}`;
-        }
-        if (primaryAsset && primaryAsset.browser_download_url) {
-          btn.setAttribute("href", primaryAsset.browser_download_url);
-          btn.setAttribute("download", primaryAsset.name || "");
-        } else {
-          btn.setAttribute("href", release.html_url || RELEASES_PAGE);
+      // Click starts the installer download directly, waiting for resolution if needed.
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        try {
+          const info = await resolveApp(appId);
+          triggerDownload(info[userOS] || info.windows);
+        } catch {
+          window.open(`https://github.com/${REPO}/releases?q=${appId}-v`, "_blank", "noopener");
         }
       });
-
-      document.querySelectorAll(`[data-release-meta="${appId}"]`).forEach((el) => {
-        const size = primaryAsset ? formatBytes(primaryAsset.size) : "";
-        el.textContent = size ? `v${version} · ${size}` : `v${version}`;
-      });
-
-      document.querySelectorAll(`[data-os-links="${appId}"]`).forEach((container) => {
-        const links = [];
-        if (winAsset) links.push(`<a href="${winAsset.browser_download_url}" download>Windows</a>`);
-        if (macAsset) links.push(`<a href="${macAsset.browser_download_url}" download>macOS</a>`);
-        if (linuxAsset) links.push(`<a href="${linuxAsset.browser_download_url}" download>Linux</a>`);
-        links.push(`<a href="${release.html_url || RELEASES_PAGE}">Release notes</a>`);
-        container.innerHTML = links.join(" · ");
-      });
     });
+
+    await Promise.all(
+      ["prosa", "board"].map(async (appId) => {
+        let info;
+        try {
+          info = await resolveApp(appId);
+        } catch {
+          return;
+        }
+
+        document.querySelectorAll(`[data-download-app="${appId}"]`).forEach((btn) => {
+          btn.setAttribute("href", info[userOS] || info.windows);
+        });
+
+        document.querySelectorAll(`[data-release-meta="${appId}"]`).forEach((el) => {
+          el.textContent = `Latest release v${info.version}`;
+        });
+
+        document.querySelectorAll(`[data-os-links="${appId}"]`).forEach((container) => {
+          container.innerHTML = [
+            `<a href="${info.windows}">Windows</a>`,
+            `<a href="${info.macos}">macOS</a>`,
+            `<a href="${info.linux}">Linux</a>`,
+            `<a href="${info.releaseUrl}">Release notes</a>`,
+          ].join(" · ");
+        });
+      })
+    );
   };
 
   // Download chooser modal
